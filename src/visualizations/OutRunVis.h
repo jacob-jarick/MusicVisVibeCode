@@ -23,15 +23,14 @@ private:
     static constexpr int NUM_BUCKETS = 24;
     static constexpr int NUM_ROWS = 44;       // Committed ridge lines between viewer and horizon
     static constexpr int NUM_FINE = 20;       // Nearest rows get an extra grid line in between
-    static constexpr int NUM_OUTER = 8;       // Extra scenery columns beyond the bass edge
+    static constexpr int NUM_OUTER = 11;      // Extra scenery columns beyond the bass edge
     static constexpr int SIDE_POINTS = 1 + NUM_BUCKETS + NUM_OUTER;  // Road edge + hills + scenery
 
-    // World units. The camera sits at x=0, CAM_HEIGHT above the ground, looking along +z.
-    static constexpr float HORIZON_Y = 0.1f;  // Screen position (NDC)
-    static constexpr float CAM_HEIGHT = 1.5f;
-    static constexpr float Z_NEAR = CAM_HEIGHT / (1.0f + HORIZON_Y);  // Ground meets screen bottom
-    static constexpr float ROW_SPACING = 0.24f;
-    static constexpr float Z_FAR = Z_NEAR + NUM_ROWS * ROW_SPACING;
+    // World units. The camera sits at x=0, m_camHeight above the ground, looking along +z.
+    static constexpr float HORIZON_Y = 0.1f;  // Screen position (NDC) of the horizon with no tilt
+    static constexpr float DEFAULT_CAM_HEIGHT = 1.5f;
+    static constexpr float ROW_SPACING = 0.24f;    // Minimum depth between rows
+    static constexpr float FAR_PER_HEIGHT = 7.9f;  // Minimum draw distance per unit of camera height
     static constexpr float ROAD_HALF = 0.45f;
     static constexpr float HILL_OUTER = 2.3f;
     static constexpr float MAX_HEIGHT = 1.9f;  // Before compression
@@ -62,6 +61,17 @@ private:
     int m_logPercent = 100;  // Strength of the height compression
     float m_time = 0.0f;
 
+    float m_camHeight = DEFAULT_CAM_HEIGHT;
+    int m_camTilt = 0;  // Degrees, positive looks up
+
+    // Derived from the camera every frame
+    float m_tiltSin = 0.0f;
+    float m_tiltCos = 1.0f;
+    float m_horizonY = HORIZON_Y;
+    float m_nearZ = 1.0f;  // Depth of the newest ridge
+    float m_farZ = 1.0f;
+    float m_rowSpacing = ROW_SPACING;
+
     // Terrain: m_rows is a ring buffer, m_newestRow is the row closest to the viewer
     std::array<Row, NUM_ROWS> m_rows{};
     std::array<unsigned, NUM_ROWS> m_rowSerials{};  // Seeds each row's rocky detail
@@ -83,6 +93,7 @@ private:
     Row SampleBuckets(float deltaTime, const AudioData& audioData, bool useNormalized);
     void AdvanceTerrain(float deltaTime, const Row& sample);
     Profile BuildProfile(const Row& row, unsigned serial) const;
+    void UpdateCamera();
     Point Project(float x, float height, float z) const;
 
     void RenderSky(const Palette& palette);

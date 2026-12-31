@@ -80,6 +80,8 @@ bool Config::Load() {
         else if (key == "orSpeed") orSpeed = std::stof(value);
         else if (key == "orDayMode") orDayMode = (value == "1" || value == "true");
         else if (key == "orLogPercent") orLogPercent = std::stoi(value);
+        else if (key == "orCamHeight") orCamHeight = std::stof(value);
+        else if (key == "orCamTilt") orCamTilt = std::stoi(value);
         else if (key == "visEnabled") {
             // Parse comma-separated list of 0/1
             visEnabled.clear();
@@ -164,6 +166,8 @@ bool Config::Save() {
     file << "orSpeed=" << orSpeed << "\n";
     file << "orDayMode=" << (orDayMode ? "1" : "0") << "\n";
     file << "orLogPercent=" << orLogPercent << "\n";
+    file << "orCamHeight=" << orCamHeight << "\n";
+    file << "orCamTilt=" << orCamTilt << "\n";
 
     file.close();
     isDirty = false;
@@ -203,6 +207,8 @@ void Config::Reset() {
     orSpeed = 100.0f;
     orDayMode = true;
     orLogPercent = 100;
+    orCamHeight = 1.5f;
+    orCamTilt = 0;
     
     isDirty = true;
     std::cout << "Config reset to defaults" << std::endl;

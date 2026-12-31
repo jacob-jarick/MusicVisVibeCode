@@ -46,6 +46,8 @@ public:
     float orSpeed = 100.0f;
     bool orDayMode = true;
     int orLogPercent = 100;
+    float orCamHeight = 1.5f;
+    int orCamTilt = 0;
     
     // Config management
     bool Load();

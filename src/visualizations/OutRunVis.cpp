@@ -13,6 +13,11 @@ namespace {
     constexpr float MAX_SPEED = 250.0f;  // 0.1s per line
     constexpr float SPEED_STEP = 10.0f;
     constexpr int LOG_STEP = 20;         // Percent
+    constexpr float MIN_CAM_HEIGHT = 1.0f;  // Lower than this, peaks can pass behind the camera
+    constexpr float MAX_CAM_HEIGHT = 3.5f;
+    constexpr float CAM_HEIGHT_STEP = 0.1f;
+    constexpr int MAX_TILT = 20;         // Degrees
+    constexpr int TILT_STEP = 2;
 
     XMFLOAT4 Mix(const XMFLOAT4& a, const XMFLOAT4& b, float t) {
         t = std::clamp(t, 0.0f, 1.0f);
@@ -54,10 +59,11 @@ bool OutRunVis::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, i
 
     std::mt19937 rng(1984);
     std::uniform_real_distribution<float> unit(0.0f, 1.0f);
-    m_stars.resize(220);
+    m_stars.resize(330);
     for (auto& star : m_stars) {
         star.x = unit(rng) * 2.0f - 1.0f;
-        star.y = HORIZON_Y + 0.08f + unit(rng) * (0.92f - HORIZON_Y);
+        // Reaches above the screen so there are still stars when looking up
+        star.y = HORIZON_Y + 0.08f + unit(rng) * (1.32f - HORIZON_Y);
         star.size = 0.7f + unit(rng) * unit(rng) * 1.6f;
         star.twinkle = unit(rng) * TWO_PI;
     }
@@ -168,9 +174,27 @@ OutRunVis::Profile OutRunVis::BuildProfile(const Row& row, unsigned serial) cons
     return profile;
 }
 
+void OutRunVis::UpdateCamera() {
+    float tilt = m_camTilt * TWO_PI / 360.0f;
+    m_tiltSin = sinf(tilt);
+    m_tiltCos = cosf(tilt);
+    m_horizonY = HORIZON_Y - tanf(tilt);
+
+    // Distance at which flat ground meets the bottom of the screen
+    float k = 1.0f + HORIZON_Y;
+    m_nearZ = m_camHeight * (m_tiltCos + k * m_tiltSin) / (k * m_tiltCos - m_tiltSin);
+
+    // A higher camera sees further, so stretch the rows to keep reaching the horizon
+    m_farZ = std::max(m_nearZ + NUM_ROWS * ROW_SPACING, m_camHeight * FAR_PER_HEIGHT);
+    m_rowSpacing = (m_farZ - m_nearZ) / NUM_ROWS;
+}
+
 OutRunVis::Point OutRunVis::Project(float x, float height, float z) const {
     float aspect = m_width / (float)m_height;
-    return {x / (z * aspect), HORIZON_Y + (height - CAM_HEIGHT) / z};
+    float rise = height - m_camHeight;
+    float depth = std::max(z * m_tiltCos + rise * m_tiltSin, 0.05f);
+    float up = rise * m_tiltCos - z * m_tiltSin;
+    return {x / (depth * aspect), HORIZON_Y + up / depth};
 }
 
 void OutRunVis::AddTriangle(Point a, Point b, Point c,
@@ -211,9 +235,9 @@ void OutRunVis::AddLine(Point start, Point end, float halfWidth, const XMFLOAT4&
 }
 
 void OutRunVis::RenderSky(const Palette& palette) {
-    AddBand(1.0f, HORIZON_Y, palette.skyTop, palette.skyBottom);
+    AddBand(1.0f, m_horizonY, palette.skyTop, palette.skyBottom);
     // Drawn before the sun so it stays crisp against the glow
-    AddBand(HORIZON_Y + 0.22f, HORIZON_Y, WithAlpha(palette.horizonGlow, 0.0f), palette.horizonGlow);
+    AddBand(m_horizonY + 0.22f, m_horizonY, WithAlpha(palette.horizonGlow, 0.0f), palette.horizonGlow);
 }
 
 void OutRunVis::RenderStars() {
@@ -224,14 +248,15 @@ void OutRunVis::RenderStars() {
         float w = star.size * 2.0f / m_width;
         float h = star.size * 2.0f / m_height;
         XMFLOAT4 color = {1.0f, 1.0f, 1.0f, brightness};
-        AddQuad({x, star.y + h}, {x + w, star.y}, {x, star.y - h}, {x - w, star.y},
+        float y = star.y + (m_horizonY - HORIZON_Y);
+        AddQuad({x, y + h}, {x + w, y}, {x, y - h}, {x - w, y},
                 color, color, color, color);
     }
 }
 
 void OutRunVis::RenderSunMoon(const Palette& palette) {
     const float radius = 0.4f;                      // NDC height units
-    const float centerY = HORIZON_Y + radius * 0.6f;  // Bottom 20% is below the horizon
+    const float centerY = m_horizonY + radius * 0.6f;  // Bottom 20% is below the horizon
     const float xScale = m_height / (float)m_width;   // Keeps the orb circular
 
     const int glowSegments = 64;
@@ -275,13 +300,13 @@ void OutRunVis::RenderSunMoon(const Palette& palette) {
 }
 
 void OutRunVis::RenderGround(const Palette& palette) {
-    float farY = Project(0.0f, 0.0f, Z_FAR).y;
-    AddBand(HORIZON_Y, farY, palette.haze, palette.haze);
+    float farY = Project(0.0f, 0.0f, m_farZ).y;
+    AddBand(m_horizonY, farY, palette.haze, palette.haze);
     AddBand(farY, -1.0f, palette.haze, palette.road);
 
     XMFLOAT4 clear = WithAlpha(palette.horizonGlow, 0.0f);
-    AddBand(HORIZON_Y, HORIZON_Y - 0.09f, palette.horizonGlow, clear);
-    AddLine({-1.0f, HORIZON_Y}, {1.0f, HORIZON_Y}, 0.8f, WithAlpha(palette.horizonGlow, 1.0f));
+    AddBand(m_horizonY, m_horizonY - 0.09f, palette.horizonGlow, clear);
+    AddLine({-1.0f, m_horizonY}, {1.0f, m_horizonY}, 0.8f, WithAlpha(palette.horizonGlow, 1.0f));
 }
 
 // Painter's algorithm: rows are drawn far to near and columns outside in,
@@ -295,12 +320,12 @@ void OutRunVis::RenderTerrain(const Palette& palette) {
     std::array<Profile, MAX_MESH_ROWS> profiles;
     std::array<float, MAX_MESH_ROWS> depth;
     profiles[0] = BuildProfile(m_live, m_nextSerial);
-    depth[0] = Z_NEAR;
+    depth[0] = m_nearZ;
     int meshRows = 1;
     for (int i = 0; i < NUM_ROWS; i++) {
         int index = (m_newestRow + i) % NUM_ROWS;
         Profile profile = BuildProfile(m_rows[index], m_rowSerials[index]);
-        float z = Z_NEAR + (i + m_rowPhase) * ROW_SPACING;
+        float z = m_nearZ + (i + m_rowPhase) * m_rowSpacing;
 
         if (i < NUM_FINE) {
             const Profile& previous = profiles[meshRows - 1];
@@ -315,7 +340,7 @@ void OutRunVis::RenderTerrain(const Palette& palette) {
         meshRows++;
     }
 
-    auto distance = [](float z) { return std::clamp((z - Z_NEAR) / (Z_FAR - Z_NEAR), 0.0f, 1.0f); };
+    auto distance = [this](float z) { return std::clamp((z - m_nearZ) / (m_farZ - m_nearZ), 0.0f, 1.0f); };
 
     auto fillColor = [&](float height, float t) {
         XMFLOAT4 color = Mix(palette.hillLow, palette.hillHigh, height / (MAX_HEIGHT * 0.6f));
@@ -347,10 +372,10 @@ void OutRunVis::RenderTerrain(const Palette& palette) {
                 float xOut = m_columnX[col + 1] * side;
                 Point nearIn = Project(xIn, nearRow[col], zNear);
                 Point farIn = Project(xIn, farRow[col], zFar);
-                if (fabsf(farIn.x) > 1.0f && fabsf(nearIn.x) > 1.0f) continue;  // Off screen
-
                 Point nearOut = Project(xOut, nearRow[col + 1], zNear);
                 Point farOut = Project(xOut, farRow[col + 1], zFar);
+                // With tilt, x depends on height, so check every corner before skipping
+                if (std::min({fabsf(nearIn.x), fabsf(farIn.x), fabsf(nearOut.x), fabsf(farOut.x)}) > 1.0f) continue;
 
                 AddQuad(nearIn, nearOut, farOut, farIn,
                         fillColor(nearRow[col], tNear), fillColor(nearRow[col + 1], tNear),
@@ -376,9 +401,9 @@ void OutRunVis::RenderTerrain(const Palette& palette) {
     XMFLOAT4 front = lineColor(0.0f);
     for (float side : {-1.0f, 1.0f}) {
         for (int col = SIDE_POINTS - 2; col >= 0; col--) {
-            Point in = Project(m_columnX[col] * side, profiles[0][col], Z_NEAR);
-            Point out = Project(m_columnX[col + 1] * side, profiles[0][col + 1], Z_NEAR);
-            if (fabsf(in.x) > 1.0f) continue;
+            Point in = Project(m_columnX[col] * side, profiles[0][col], m_nearZ);
+            Point out = Project(m_columnX[col + 1] * side, profiles[0][col + 1], m_nearZ);
+            if (fabsf(in.x) > 1.0f && fabsf(out.x) > 1.0f) continue;
 
             AddQuad(in, out, {out.x, -1.0f}, {in.x, -1.0f},
                     fillColor(profiles[0][col], 0.0f), fillColor(profiles[0][col + 1], 0.0f),
@@ -395,6 +420,7 @@ void OutRunVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     deltaTime = std::min(deltaTime, 0.1f);
     m_time += deltaTime;
     AdvanceTerrain(deltaTime, SampleBuckets(deltaTime, audioData, useNormalized));
+    UpdateCamera();
 
     Palette palette = GetPalette();
     m_vertices.clear();
@@ -433,23 +459,36 @@ void OutRunVis::HandleInput(WPARAM key) {
         m_speed = std::min(MAX_SPEED, m_speed + SPEED_STEP);
     } else if (key == 'S') {
         m_logPercent = (m_logPercent + LOG_STEP) % (100 + LOG_STEP);  // 100 wraps to 0
+    } else if (key == VK_UP || key == VK_DOWN) {
+        float height = m_camHeight + (key == VK_UP ? CAM_HEIGHT_STEP : -CAM_HEIGHT_STEP);
+        height = std::round(height * 10.0f) / 10.0f;  // Stops float drift over repeated presses
+        m_camHeight = std::clamp(height, MIN_CAM_HEIGHT, MAX_CAM_HEIGHT);
+    } else if (key == 'Q') {
+        m_camTilt = std::min(MAX_TILT, m_camTilt + TILT_STEP);
+    } else if (key == 'A') {
+        m_camTilt = std::max(-MAX_TILT, m_camTilt - TILT_STEP);
     }
 }
 
 std::string OutRunVis::GetHelpText() const {
-    return "V: Toggle Day/Night\n-/=: Adjust Scroll Speed\nS: Cycle Log Scaling";
+    return "V: Toggle Day/Night\n-/=: Adjust Scroll Speed\nS: Cycle Log Scaling\n"
+           "Up/Down: Camera Height\nQ/A: Look Up/Down";
 }
 
 void OutRunVis::ResetToDefaults() {
     m_speed = 100.0f;
     m_dayMode = true;
     m_logPercent = 100;
+    m_camHeight = DEFAULT_CAM_HEIGHT;
+    m_camTilt = 0;
 }
 
 void OutRunVis::SaveState(Config& config, int visIndex) {
     config.orSpeed = m_speed;
     config.orDayMode = m_dayMode;
     config.orLogPercent = m_logPercent;
+    config.orCamHeight = m_camHeight;
+    config.orCamTilt = m_camTilt;
 }
 
 void OutRunVis::LoadState(Config& config, int visIndex) {
@@ -457,4 +496,6 @@ void OutRunVis::LoadState(Config& config, int visIndex) {
     m_dayMode = config.orDayMode;
     // Snap hand-edited values to a step
     m_logPercent = std::clamp(config.orLogPercent, 0, 100) / LOG_STEP * LOG_STEP;
+    m_camHeight = std::clamp(config.orCamHeight, MIN_CAM_HEIGHT, MAX_CAM_HEIGHT);
+    m_camTilt = std::clamp(config.orCamTilt, -MAX_TILT, MAX_TILT);
 }

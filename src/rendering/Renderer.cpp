@@ -622,6 +622,10 @@ void Renderer::RenderOSD() {
             ss << "  V: Toggle Day/Night\n";
             ss << "Log Scaling: " << m_config.orLogPercent << "%\n";
             ss << "  S: Cycle Scaling\n";
+            ss << "Camera Height: " << m_config.orCamHeight << "\n";
+            ss << "  Up/Down: Adjust\n";
+            ss << "Camera Tilt: " << m_config.orCamTilt << " deg\n";
+            ss << "  Q/A: Look Up/Down\n";
         }
         osdText = ss.str();
     }

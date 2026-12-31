@@ -12,6 +12,8 @@ Bass buckets will be on the outer edge and high frequency in the middle.
 - = increase scroll speed
 - v toggle night / day
 - s cycle log scaling of the hills, none to max in 20% steps
+- up arrow / down arrow - raise / lower the camera
+- q / a - tilt the camera to look up / down, up to 20 degrees each way
 
 # Scene
 

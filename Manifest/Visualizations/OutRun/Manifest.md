@@ -8,6 +8,8 @@ Derived from [Readme.md](Readme.md). Name: `outrun` / `or`, index 4 (number key 
 | `V` | Toggle day / night |
 | `-` / `=` | Scroll speed down / up (50-250%, step 10) |
 | `S` | Change spectrum log scaling amount from none to max in increments of 20% (cycles; default and max 100%) |
+| `Up` / `Down` | Raise / lower the camera (height 1.0 to 3.5, step 0.1, default 1.5) |
+| `Q` / `A` | Tilt the camera to look up / down (-20 to +20 degrees, step 2, default 0) |
 
 Sample window per ridge line is `25 / speed` seconds: 0.5s at 50%, 0.25s at 100%, 0.1s at 250%.
 
@@ -17,6 +19,12 @@ Sample window per ridge line is `25 / speed` seconds: 0.5s at 50%, 0.25s at 100%
 - **Motion**: always away from the viewer. The front ridge at the bottom of the screen is live; after each sample window it is committed and travels to the horizon.
 - **Committed rows never change.** Rocky variation is seeded per row, so a ridge keeps its shape.
 - **Silence**: no new audio for 0.2s gives flat rows (loopback capture stops sending data when nothing plays).
+
+## Camera
+- Tilt is a real rotation: the horizon, sky, sun / moon and stars move with it.
+- The newest ridge stays at the bottom of the screen at any height or tilt.
+- A higher camera draws further, so the terrain still reaches towards the horizon.
+- Height and tilt are saved; `X` resets them.
 
 ## Height scaling
 1. Audio engine: square root of FFT magnitude, then auto gain (loudest bin = 1.0).
