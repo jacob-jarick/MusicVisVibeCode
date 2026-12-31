@@ -44,11 +44,10 @@ Test builds using CLI arguments to verify the executable doesn't crash:
 ./MusicVisVibeCode.exe --vis <name> --timeout 5
 
 # Test with snapshot for visual debugging (saves snapshot.png after 2 seconds)
-./MusicVisVibeCode.exe --vis cybervalley2 --snapshot 2 --timeout 5
+./MusicVisVibeCode.exe --vis outrun --snapshot 2 --timeout 5
 
 # Available visualizations
 ./MusicVisVibeCode.exe --vis spectrum --timeout 5
-./MusicVisVibeCode.exe --vis cybervalley2 --timeout 5
 ./MusicVisVibeCode.exe --vis linefader --timeout 5
 ./MusicVisVibeCode.exe --vis spectrum2 --timeout 5
 ./MusicVisVibeCode.exe --vis circle --timeout 5
@@ -182,38 +181,3 @@ Three mutually exclusive overlays (Help, Info, Clock):
 - Use visualization names (not numbers) in CLI and code references
 - Circular buffers use index offsets, not array shifting
 - Config auto-saves but can be manually triggered
-
-## Recent Visual Updates (CyberValley2)
-
-### 2026-01-26 - CyberValley2 Enhancements
-
-**Sun/Moon Improvements:**
-- **Size**: Doubled from radius 0.15 to 0.30 for more prominent celestial body
-- **Position**: Repositioned so bottom 1/5th is below horizon (partially setting/rising)
-- **Stripes**: Changed from dark overlays to transparent "cut-out" gaps showing sky through
-  - Uses sky gradient color to create authentic vaporwave aesthetic
-  - 5 horizontal stripes across lower 40% of orb
-  - Creates classic retro/outrun sun appearance with visible gaps between slices
-
-**Road Enhancements:**
-- **Edge Lines**: Added white lines at outer road boundaries (left and right edges)
-  - Slightly thicker (0.004 units) than center lines
-  - Defines road boundaries and enhances perspective depth
-- **Grid Overlay**: Softened to 30% opacity for subtle wireframe-under-asphalt effect
-- **Cats Eyes**: Enhanced with dual-layer glow effect
-  - Australian-style dual pairs positioned ON white lines (not between)
-  - Outer glow layer (2.5x core size, semi-transparent yellow)
-  - Bright core reflector for high visibility
-  - Bigger size (0.012 units) for prominence
-
-**New CLI Features:**
-- **Snapshot Option**: `--snapshot <seconds>` to auto-save screenshot for visual debugging
-  - Saves to `snapshot.png` in current directory
-  - Example: `./MusicVisVibeCode.exe --vis cybervalley2 --snapshot 2 --timeout 5`
-  - Useful for quickly capturing visual state without manual screenshots
-
-**Build Process:**
-- Added `taskkill` command to build workflow to prevent file lock errors
-- Ensures clean builds even if previous instance is running
-
-These changes create a more authentic 1980s synthwave/outrun aesthetic with better road definition and a more dramatic celestial body that properly "sets" into the horizon.

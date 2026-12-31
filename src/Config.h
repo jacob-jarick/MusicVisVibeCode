@@ -17,18 +17,12 @@ public:
     std::wstring currentBgPath;
     
     // Visualization states
-    static constexpr int VIS_COUNT = 6;
-    int currentVis = 0;  // 0=Spectrum, 1=CyberValley2, 2=LineFader, 3=Spectrum2, 4=Circle, 5=OutRun
+    static constexpr int VIS_COUNT = 5;
+    int currentVis = 0;  // 0=Spectrum, 1=LineFader, 2=Spectrum2, 3=Circle, 4=OutRun
     std::vector<bool> visEnabled;  // Track which visualizations are enabled
     
     // Spectrum settings
     float spectrumDecayRate = 5.0f;
-    
-    // CyberValley2 settings
-    float cv2Time = 0.0f;
-    float cv2Speed = 50.0f;
-    bool cv2SunMode = false;
-    bool cv2ShowGrid = true;
     
     // LineFader settings
     int lfScrollSpeed = 5;
@@ -51,6 +45,7 @@ public:
     // OutRun settings
     float orSpeed = 100.0f;
     bool orDayMode = true;
+    int orLogPercent = 100;
     
     // Config management
     bool Load();

@@ -38,6 +38,7 @@ bool Config::Load() {
     }
     
     std::string line;
+    bool hasCyberValley = false;
     while (std::getline(file, line)) {
         // Skip empty lines and comments
         if (line.empty() || line[0] == '#') continue;
@@ -63,10 +64,7 @@ bool Config::Load() {
         else if (key == "currentBgIndex") currentBgIndex = std::stoi(value);
         else if (key == "currentVis") currentVis = std::stoi(value);
         else if (key == "spectrumDecayRate") spectrumDecayRate = std::stof(value);
-        else if (key == "cv2Time") cv2Time = std::stof(value);
-        else if (key == "cv2Speed") cv2Speed = std::stof(value);
-        else if (key == "cv2SunMode") cv2SunMode = (value == "1" || value == "true");
-        else if (key == "cv2ShowGrid") cv2ShowGrid = (value == "1" || value == "true");
+        else if (key.rfind("cv2", 0) == 0) hasCyberValley = true;
         else if (key == "lfScrollSpeed") lfScrollSpeed = std::stoi(value);
         else if (key == "lfFadeRate") lfFadeRate = std::stof(value);
         else if (key == "lfMirrorMode") lfMirrorMode = std::stoi(value);
@@ -81,6 +79,7 @@ bool Config::Load() {
         else if (key == "circleFillMode") circleFillMode = (value == "1" || value == "true");
         else if (key == "orSpeed") orSpeed = std::stof(value);
         else if (key == "orDayMode") orDayMode = (value == "1" || value == "true");
+        else if (key == "orLogPercent") orLogPercent = std::stoi(value);
         else if (key == "visEnabled") {
             // Parse comma-separated list of 0/1
             visEnabled.clear();
@@ -89,10 +88,18 @@ bool Config::Load() {
             while (std::getline(ss, item, ',')) {
                 visEnabled.push_back(item == "1" || item == "true");
             }
-            // Older configs list fewer visualizations
-            visEnabled.resize(VIS_COUNT, true);
         }
     }
+
+    // Configs written while CyberValley2 (index 1) existed need their indices shifted
+    if (hasCyberValley) {
+        if (visEnabled.size() > 1) visEnabled.erase(visEnabled.begin() + 1);
+        if (currentVis == 1) currentVis = VIS_COUNT - 1;  // OutRun replaces it
+        else if (currentVis > 1) currentVis--;
+    }
+    // Older configs list fewer visualizations
+    visEnabled.resize(VIS_COUNT, true);
+    if (currentVis < 0 || currentVis >= VIS_COUNT) currentVis = 0;
     
     file.close();
     isDirty = false;
@@ -134,11 +141,6 @@ bool Config::Save() {
     file << "# Spectrum Settings\n";
     file << "spectrumDecayRate=" << spectrumDecayRate << "\n\n";
     
-    file << "# CyberValley2 Settings\n";
-    file << "cv2Time=" << cv2Time << "\n";
-    file << "cv2Speed=" << cv2Speed << "\n";
-    file << "cv2SunMode=" << (cv2SunMode ? "1" : "0") << "\n";
-    file << "cv2ShowGrid=" << (cv2ShowGrid ? "1" : "0") << "\n\n";
     
     file << "# LineFader Settings\n";
     file << "lfScrollSpeed=" << lfScrollSpeed << "\n";
@@ -161,6 +163,7 @@ bool Config::Save() {
     file << "# OutRun Settings\n";
     file << "orSpeed=" << orSpeed << "\n";
     file << "orDayMode=" << (orDayMode ? "1" : "0") << "\n";
+    file << "orLogPercent=" << orLogPercent << "\n";
 
     file.close();
     isDirty = false;
@@ -182,11 +185,6 @@ void Config::Reset() {
 
     spectrumDecayRate = 5.0f;
 
-    cv2Time = 0.0f;
-    cv2Speed = 50.0f;
-    cv2SunMode = false;
-    cv2ShowGrid = true;
-
     lfScrollSpeed = 5;
     lfFadeRate = 0.005f;
     lfMirrorMode = 0;
@@ -204,6 +202,7 @@ void Config::Reset() {
 
     orSpeed = 100.0f;
     orDayMode = true;
+    orLogPercent = 100;
     
     isDirty = true;
     std::cout << "Config reset to defaults" << std::endl;

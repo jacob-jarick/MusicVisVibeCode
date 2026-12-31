@@ -12,6 +12,7 @@ namespace {
     constexpr float MIN_SPEED = 50.0f;   // 0.5s per line
     constexpr float MAX_SPEED = 250.0f;  // 0.1s per line
     constexpr float SPEED_STEP = 10.0f;
+    constexpr int LOG_STEP = 20;         // Percent
 
     XMFLOAT4 Mix(const XMFLOAT4& a, const XMFLOAT4& b, float t) {
         t = std::clamp(t, 0.0f, 1.0f);
@@ -158,7 +159,10 @@ OutRunVis::Profile OutRunVis::BuildProfile(const Row& row, unsigned serial) cons
             bucket = std::min(3 * (i - NUM_BUCKETS) - 1, NUM_BUCKETS - 1);
         }
         float rock = 0.55f + 0.45f * Noise(serial, i);
-        profile[i] = powf(row[bucket], 1.6f) * MAX_HEIGHT * envelope * rock;
+        float height = powf(row[bucket], 1.6f) * MAX_HEIGHT * envelope * rock;
+
+        float logHeight = LOG_KNEE * std::log1p(height / LOG_KNEE);
+        profile[i] = height + (logHeight - height) * MAX_LOG_BLEND * (m_logPercent / 100.0f);
     }
 
     return profile;
@@ -427,24 +431,30 @@ void OutRunVis::HandleInput(WPARAM key) {
         m_speed = std::max(MIN_SPEED, m_speed - SPEED_STEP);
     } else if (key == VK_OEM_PLUS || key == VK_ADD) {
         m_speed = std::min(MAX_SPEED, m_speed + SPEED_STEP);
+    } else if (key == 'S') {
+        m_logPercent = (m_logPercent + LOG_STEP) % (100 + LOG_STEP);  // 100 wraps to 0
     }
 }
 
 std::string OutRunVis::GetHelpText() const {
-    return "V: Toggle Day/Night\n-/=: Adjust Scroll Speed";
+    return "V: Toggle Day/Night\n-/=: Adjust Scroll Speed\nS: Cycle Log Scaling";
 }
 
 void OutRunVis::ResetToDefaults() {
     m_speed = 100.0f;
     m_dayMode = true;
+    m_logPercent = 100;
 }
 
 void OutRunVis::SaveState(Config& config, int visIndex) {
     config.orSpeed = m_speed;
     config.orDayMode = m_dayMode;
+    config.orLogPercent = m_logPercent;
 }
 
 void OutRunVis::LoadState(Config& config, int visIndex) {
     m_speed = std::clamp(config.orSpeed, MIN_SPEED, MAX_SPEED);
     m_dayMode = config.orDayMode;
+    // Snap hand-edited values to a step
+    m_logPercent = std::clamp(config.orLogPercent, 0, 100) / LOG_STEP * LOG_STEP;
 }

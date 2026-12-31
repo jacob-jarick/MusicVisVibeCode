@@ -40,7 +40,7 @@ private:
     ID3D11Buffer* m_vertexBuffer = nullptr;
 
     // Visualization State
-    enum class Visualization { Spectrum, CyberValley2, LineFader, Spectrum2, Circle, OutRun };
+    enum class Visualization { Spectrum, LineFader, Spectrum2, Circle, OutRun };
     Visualization m_currentVis = Visualization::Spectrum;
 
     // Visualization instances

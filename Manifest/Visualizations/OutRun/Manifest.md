@@ -1,12 +1,13 @@
 # OutRun - Agent Manifest
 
-Derived from [Readme.md](Readme.md). Name: `outrun` / `or`, index 5 (number key 6).
+Derived from [Readme.md](Readme.md). Name: `outrun` / `or`, index 4 (number key 5).
 
 ## Controls
 | Key | Action |
 | --- | --- |
 | `V` | Toggle day / night |
 | `-` / `=` | Scroll speed down / up (50-250%, step 10) |
+| `S` | Change spectrum log scaling amount from none to max in increments of 20% (cycles; default and max 100%) |
 
 Sample window per ridge line is `25 / speed` seconds: 0.5s at 50%, 0.25s at 100%, 0.1s at 250%.
 
@@ -16,6 +17,11 @@ Sample window per ridge line is `25 / speed` seconds: 0.5s at 50%, 0.25s at 100%
 - **Motion**: always away from the viewer. The front ridge at the bottom of the screen is live; after each sample window it is committed and travels to the horizon.
 - **Committed rows never change.** Rocky variation is seeded per row, so a ridge keeps its shape.
 - **Silence**: no new audio for 0.2s gives flat rows (loopback capture stops sending data when nothing plays).
+
+## Height scaling
+1. Audio engine: square root of FFT magnitude, then auto gain (loudest bin = 1.0).
+2. Level to height: `level ^ 1.6`, so quiet ground stays low.
+3. Height compression: mix of linear and `knee * ln(1 + h / knee)`, so tall peaks are pulled down and low ground barely changes. `S` sets the strength: 0% is linear, 100% is a 50/50 mix (`MAX_LOG_BLEND`, `LOG_KNEE` in `OutRunVis.h`).
 
 ## Rendering
 - CPU perspective projection; painter's algorithm (rows far to near, columns outside in). No depth buffer.

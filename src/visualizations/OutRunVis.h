@@ -34,7 +34,9 @@ private:
     static constexpr float Z_FAR = Z_NEAR + NUM_ROWS * ROW_SPACING;
     static constexpr float ROAD_HALF = 0.45f;
     static constexpr float HILL_OUTER = 2.3f;
-    static constexpr float MAX_HEIGHT = 1.9f;
+    static constexpr float MAX_HEIGHT = 1.9f;  // Before compression
+    static constexpr float MAX_LOG_BLEND = 0.5f;  // Mix at 100%: 0 = linear, 1 = logarithmic
+    static constexpr float LOG_KNEE = 0.5f;       // Heights well above this get squashed the most
 
     using Row = std::array<float, NUM_BUCKETS>;      // Bucket 0 = bass
     using Profile = std::array<float, SIDE_POINTS>;  // Heights from road edge outwards
@@ -57,6 +59,7 @@ private:
 
     float m_speed = 100.0f;
     bool m_dayMode = true;
+    int m_logPercent = 100;  // Strength of the height compression
     float m_time = 0.0f;
 
     // Terrain: m_rows is a ring buffer, m_newestRow is the row closest to the viewer

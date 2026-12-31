@@ -1,6 +1,5 @@
 #include "Renderer.h"
 #include "../visualizations/SpectrumVis.h"
-#include "../visualizations/CyberValley2Vis.h"
 #include "../visualizations/LineFaderVis.h"
 #include "../visualizations/Spectrum2Vis.h"
 #include "../visualizations/CircleVis.h"
@@ -208,11 +207,10 @@ bool Renderer::Initialize(HINSTANCE hInstance, int width, int height, int startV
 
     // Initialize visualizations
     m_visualizations[0] = std::make_unique<SpectrumVis>();
-    m_visualizations[1] = std::make_unique<CyberValley2Vis>();
-    m_visualizations[2] = std::make_unique<LineFaderVis>();
-    m_visualizations[3] = std::make_unique<Spectrum2Vis>();
-    m_visualizations[4] = std::make_unique<CircleVis>();
-    m_visualizations[5] = std::make_unique<OutRunVis>();
+    m_visualizations[1] = std::make_unique<LineFaderVis>();
+    m_visualizations[2] = std::make_unique<Spectrum2Vis>();
+    m_visualizations[3] = std::make_unique<CircleVis>();
+    m_visualizations[4] = std::make_unique<OutRunVis>();
 
     // Initialize all visualizations
     for (int i = 0; i < Config::VIS_COUNT; i++) {
@@ -564,7 +562,7 @@ void Renderer::RenderOSD() {
                   "F: Toggle Fullscreen\n"
                   "B: Random Background\n"
                   "[/]: Prev/Next Background\n"
-                  "1-6: Jump to Vis\n"
+                  "1-5: Jump to Vis\n"
                   "Left/Right: Change Vis\n"
                   "R: Random Vis\n"
                   "ESC: Quit\n\n"
@@ -583,14 +581,6 @@ void Renderer::RenderOSD() {
             ss << "SETTINGS:\n";
             ss << "Decay Rate: " << m_config.spectrumDecayRate << "\n";
             ss << "  -/=: Adjust Decay\n";
-        } else if (m_currentVis == Visualization::CyberValley2) {
-            ss << "SETTINGS:\n";
-            ss << "Speed: " << m_config.cv2Speed << "\n";
-            ss << "  -/=: Adjust Speed\n";
-            ss << "Sun/Moon: " << (m_config.cv2SunMode ? "Sun" : "Moon") << "\n";
-            ss << "  V: Toggle Sun/Moon\n";
-            ss << "Grid: " << (m_config.cv2ShowGrid ? "On" : "Off") << "\n";
-            ss << "  G: Toggle Grid\n";
         } else if (m_currentVis == Visualization::LineFader) {
             ss << "SETTINGS:\n";
             ss << "Scroll Speed: " << m_config.lfScrollSpeed << "\n";
@@ -630,6 +620,8 @@ void Renderer::RenderOSD() {
             ss << "  -/=: Adjust Speed\n";
             ss << "Mode: " << (m_config.orDayMode ? "Day" : "Night") << "\n";
             ss << "  V: Toggle Day/Night\n";
+            ss << "Log Scaling: " << m_config.orLogPercent << "%\n";
+            ss << "  S: Cycle Scaling\n";
         }
         osdText = ss.str();
     }
@@ -873,11 +865,10 @@ void Renderer::HandleInput(WPARAM key) {
 std::string Renderer::GetVisualizationName(int vis) {
     switch (vis) {
         case 0: return "Spectrum";
-        case 1: return "CyberValley2";
-        case 2: return "LineFader";
-        case 3: return "Spectrum2";
-        case 4: return "Circle";
-        case 5: return "OutRun";
+        case 1: return "LineFader";
+        case 2: return "Spectrum2";
+        case 3: return "Circle";
+        case 4: return "OutRun";
         default: return "Unknown";
     }
 }
