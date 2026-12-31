@@ -170,9 +170,8 @@ Visualizations receive these resources in their `Update()` method and write vert
 
 Three mutually exclusive overlays (Help, Info, Clock):
 - Positioned top-right
-- Rendered to texture using GDI+, then drawn as overlay
-- Semi-transparent black background box
-- Clock has separate texture/resources with larger font
+- Help and Info are rendered to a texture using GDI, on a semi-transparent black box
+- The clock has its own texture and pixel shader: 70% opaque text with a soft black halo, no box. It is hidden while another overlay is open
 
 ## Important Notes
 

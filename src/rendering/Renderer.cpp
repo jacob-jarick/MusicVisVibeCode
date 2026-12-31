@@ -55,6 +55,21 @@ float4 main(PS_INPUT input) : SV_Target {
 }
 )";
 
+// The OSD shader above turns black transparent, so the clock needs one that keeps real alpha
+const char* CLOCK_PS_SRC = R"(
+Texture2D tex : register(t0);
+SamplerState sam : register(s0);
+
+struct PS_INPUT {
+    float4 pos : SV_POSITION;
+    float4 col : COLOR;
+    float2 tex : TEXCOORD;
+};
+float4 main(PS_INPUT input) : SV_Target {
+    return tex.Sample(sam, input.tex) * input.col;
+}
+)";
+
 Renderer::Renderer(AudioEngine& audioEngine) : m_audioEngine(audioEngine) {
     Gdiplus::GdiplusStartupInput gdiplusStartupInput;
     Gdiplus::GdiplusStartup(&m_gdiplusToken, &gdiplusStartupInput, NULL);
@@ -72,6 +87,9 @@ Renderer::~Renderer() {
     if (m_backgroundTexture) m_backgroundTexture->Release();
     if (m_textSRV) m_textSRV->Release();
     if (m_textTexture) m_textTexture->Release();
+    if (m_clockSRV) m_clockSRV->Release();
+    if (m_clockTexture) m_clockTexture->Release();
+    if (m_clockShader) m_clockShader->Release();
     if (m_samplerState) m_samplerState->Release();
     if (m_blendState) m_blendState->Release();
     if (m_vertexBuffer) m_vertexBuffer->Release();
@@ -163,6 +181,11 @@ bool Renderer::Initialize(HINSTANCE hInstance, int width, int height, int startV
     m_device->CreateVertexShader(vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), NULL, &m_vertexShader);
     m_device->CreatePixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize(), NULL, &m_pixelShader);
 
+    ID3DBlob* clockBlob = nullptr;
+    D3DCompile(CLOCK_PS_SRC, strlen(CLOCK_PS_SRC), NULL, NULL, NULL, "main", "ps_4_0", 0, 0, &clockBlob, NULL);
+    m_device->CreatePixelShader(clockBlob->GetBufferPointer(), clockBlob->GetBufferSize(), NULL, &m_clockShader);
+    clockBlob->Release();
+
     D3D11_INPUT_ELEMENT_DESC ied[] = {
         {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0},
@@ -203,7 +226,6 @@ bool Renderer::Initialize(HINSTANCE hInstance, int width, int height, int startV
     m_device->CreateSamplerState(&sampDesc, &m_samplerState);
 
     CreateTextResources();
-    CreateClockResources();
 
     // Initialize visualizations
     m_visualizations[0] = std::make_unique<SpectrumVis>();
@@ -391,71 +413,111 @@ void Renderer::CreateTextResources() {
     m_device->CreateShaderResourceView(m_textTexture, NULL, &m_textSRV);
 }
 
-void Renderer::CreateClockResources() {
-    // Create texture for clock rendering (1024x512 for 2:1 aspect ratio)
-    D3D11_TEXTURE2D_DESC desc = {0};
-    desc.Width = 1024;
-    desc.Height = 512;
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM; // GDI compatible format
-    desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-    desc.MiscFlags = D3D11_RESOURCE_MISC_GDI_COMPATIBLE;
+namespace {
+    // Clock look
+    constexpr float CLOCK_FONT_SCALE = 1.0f / 16.0f;  // Fraction of screen height
+    constexpr float CLOCK_TEXT_OPACITY = 0.7f;
+    constexpr float CLOCK_HALO_OPACITY = 0.75f;
+    constexpr float CLOCK_HALO_SPREAD = 2.5f;         // Strengthens the blur around thin strokes
 
-    m_device->CreateTexture2D(&desc, NULL, &m_clockTexture);
-    m_device->CreateShaderResourceView(m_clockTexture, NULL, &m_clockSRV);
-
-    // Initialize with empty clock text
-    UpdateClockTexture("");
+    // Box blurs each row and writes the result transposed, so two calls blur both directions
+    std::vector<float> BlurAndTranspose(const std::vector<float>& source, int width, int height, int radius) {
+        std::vector<float> result(source.size());
+        for (int y = 0; y < height; y++) {
+            const float* row = &source[y * width];
+            float sum = 0.0f;
+            for (int x = 0; x < radius && x < width; x++) sum += row[x];
+            for (int x = 0; x < width; x++) {
+                if (x + radius < width) sum += row[x + radius];
+                if (x > radius) sum -= row[x - radius - 1];
+                result[x * height + y] = sum / (2 * radius + 1);
+            }
+        }
+        return result;
+    }
 }
 
+// Renders the text and its halo into a texture that matches screen pixels one to one
 void Renderer::UpdateClockTexture(const std::string& text) {
-    if (!m_clockTexture) return;
+    std::wstring wide(text.begin(), text.end());
+    float fontSize = m_height * CLOCK_FONT_SCALE;
+    int radius = std::max(1, (int)(fontSize / 9.0f));
+    int padding = radius * 3 + 2;  // Room for the halo to fade out
 
-    // Get texture from D3D11 (use IDXGISurface1 for GetDC support)
-    IDXGISurface1* pSurface = nullptr;
-    m_clockTexture->QueryInterface(__uuidof(IDXGISurface1), (void**)&pSurface);
-    if (!pSurface) return;
+    Gdiplus::Font font(L"Consolas", fontSize, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+    Gdiplus::StringFormat format;
+    format.SetAlignment(Gdiplus::StringAlignmentFar);
 
-    HDC hdc = nullptr;
-    pSurface->GetDC(FALSE, &hdc);
-    if (hdc) {
-        // Clear to transparent black
-        RECT rect = {0, 0, 1024, 512};
-        FillRect(hdc, &rect, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    Gdiplus::Bitmap probe(1, 1, PixelFormat32bppARGB);
+    Gdiplus::Graphics measure(&probe);
+    Gdiplus::RectF bounds;
+    measure.MeasureString(wide.c_str(), -1, &font, Gdiplus::PointF(0.0f, 0.0f), &format, &bounds);
 
-        // Create larger font for clock (96pt for 1024x512 texture)
-        HFONT hFont = CreateFontA(
-            96,                       // Height (doubled for larger texture)
-            0,                        // Width
-            0,                        // Escapement
-            0,                        // Orientation
-            FW_BOLD,                  // Weight (bold)
-            FALSE,                    // Italic
-            FALSE,                    // Underline
-            FALSE,                    // StrikeOut
-            DEFAULT_CHARSET,          // CharSet
-            OUT_DEFAULT_PRECIS,       // OutputPrecision
-            CLIP_DEFAULT_PRECIS,      // ClipPrecision
-            CLEARTYPE_QUALITY,        // Quality
-            DEFAULT_PITCH | FF_DONTCARE, // PitchAndFamily
-            "Consolas");
+    int textWidth = (int)ceilf(bounds.Width);
+    int textHeight = (int)ceilf(bounds.Height);
+    int width = textWidth + padding * 2;
+    int height = textHeight + padding * 2;
 
-        HFONT hOldFont = (HFONT)SelectObject(hdc, hFont);
-        SetTextColor(hdc, RGB(255, 255, 255));
-        SetBkMode(hdc, TRANSPARENT);
-
-        // Draw text right-aligned
-        DrawTextA(hdc, text.c_str(), -1, &rect, DT_RIGHT | DT_TOP | DT_NOCLIP);
-
-        SelectObject(hdc, hOldFont);
-        DeleteObject(hFont);
-
-        pSurface->ReleaseDC(nullptr);
+    // White on black, so any colour channel is the letter coverage
+    Gdiplus::Bitmap bitmap(width, height, PixelFormat32bppARGB);
+    {
+        Gdiplus::Graphics graphics(&bitmap);
+        graphics.Clear(Gdiplus::Color(255, 0, 0, 0));
+        graphics.SetTextRenderingHint(Gdiplus::TextRenderingHintAntiAliasGridFit);
+        Gdiplus::SolidBrush brush(Gdiplus::Color(255, 255, 255, 255));
+        Gdiplus::RectF layout((float)padding, (float)padding, (float)textWidth, (float)textHeight);
+        graphics.DrawString(wide.c_str(), -1, &font, layout, &format, &brush);
     }
-    pSurface->Release();
+
+    std::vector<float> coverage(width * height);
+    Gdiplus::BitmapData data;
+    Gdiplus::Rect rect(0, 0, width, height);
+    if (bitmap.LockBits(&rect, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &data) != Gdiplus::Ok) return;
+    for (int y = 0; y < height; y++) {
+        const BYTE* source = (const BYTE*)data.Scan0 + y * data.Stride;
+        for (int x = 0; x < width; x++) coverage[y * width + x] = source[x * 4] / 255.0f;
+    }
+    bitmap.UnlockBits(&data);
+
+    std::vector<float> blurred = coverage;
+    for (int pass = 0; pass < 3; pass++) {
+        blurred = BlurAndTranspose(blurred, width, height, radius);
+        blurred = BlurAndTranspose(blurred, height, width, radius);
+    }
+
+    std::vector<BYTE> pixels(width * height * 4);
+    for (int i = 0; i < width * height; i++) {
+        float textAlpha = CLOCK_TEXT_OPACITY * coverage[i];
+        // No halo underneath the letters, so the visualization shows through them
+        float haloAlpha = std::min(1.0f, blurred[i] * CLOCK_HALO_SPREAD) * CLOCK_HALO_OPACITY * (1.0f - coverage[i]);
+        float alpha = textAlpha + haloAlpha;
+        BYTE grey = alpha > 0.0f ? (BYTE)(255.0f * textAlpha / alpha + 0.5f) : 0;
+        pixels[i * 4] = pixels[i * 4 + 1] = pixels[i * 4 + 2] = grey;
+        pixels[i * 4 + 3] = (BYTE)(255.0f * alpha + 0.5f);
+    }
+
+    if (m_clockSRV) { m_clockSRV->Release(); m_clockSRV = nullptr; }
+    if (m_clockTexture) { m_clockTexture->Release(); m_clockTexture = nullptr; }
+
+    D3D11_TEXTURE2D_DESC desc = {};
+    desc.Width = width;
+    desc.Height = height;
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_IMMUTABLE;
+    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+    D3D11_SUBRESOURCE_DATA initData = {};
+    initData.pSysMem = pixels.data();
+    initData.SysMemPitch = width * 4;
+
+    if (FAILED(m_device->CreateTexture2D(&desc, &initData, &m_clockTexture))) return;
+    m_device->CreateShaderResourceView(m_clockTexture, NULL, &m_clockSRV);
+    m_clockWidth = width;
+    m_clockHeight = height;
+    m_clockText = text;
 }
 
 void Renderer::UpdateTextTexture(const std::string& text, bool rightAlign) {
@@ -531,12 +593,11 @@ void Renderer::UpdateTextTexture(const std::string& text, bool rightAlign) {
 }
 
 void Renderer::RenderOSD() {
-    // Render clock first if enabled (independent of other overlays)
-    if (m_showClock) {
-        RenderClock();
+    // Help, info and the disable menu share the clock's corner, so the clock waits until they close
+    if (!m_showHelp && !m_showInfo && !m_showDisableMenu) {
+        if (m_showClock) RenderClock();
+        return;
     }
-    
-    if (!m_showHelp && !m_showInfo && !m_showDisableMenu) return;
 
     std::string osdText;
     bool rightAlign = false;
@@ -778,10 +839,11 @@ void Renderer::HandleInput(WPARAM key) {
         if (m_showInfo) { m_showHelp = false; m_showDisableMenu = false; }
     } else if (key == 'C') {
         m_showClock = !m_showClock;
+        if (m_showClock) { m_showHelp = false; m_showInfo = false; m_showDisableMenu = false; }
         SaveStateToConfig();
     } else if (key == 'D') {
         m_showDisableMenu = !m_showDisableMenu;
-        if (m_showDisableMenu) { m_showHelp = false; m_showInfo = false; m_showClock = false; }
+        if (m_showDisableMenu) { m_showHelp = false; m_showInfo = false; }
     } else if (key == 'X') {
         // Reset all settings to defaults
         ResetToDefaults();
@@ -978,40 +1040,26 @@ void Renderer::RenderClock() {
     ss << dayBuffer;
     
     std::string clockText = ss.str();
-    
-    // Update clock-specific texture with larger font
-    UpdateClockTexture(clockText);
+    if (clockText != m_clockText) UpdateClockTexture(clockText);
+    if (!m_clockSRV) return;
 
-    // Clock dimensions (2:1 aspect ratio to match texture, large size)
-    float clockWidth = 0.6f;    // Width (increased)
-    float clockHeight = 0.3f;   // Height (half of width for 2:1 aspect)
-    float padding = 0.02f;
-    
-    // Position in top-right corner
-    float x = 1.0f - clockWidth - padding;
-    float y = 1.0f - padding;
+    // Flush with the top right corner; the texture's own padding is the margin
+    float x = 1.0f - 2.0f * m_clockWidth / m_width;
+    float y = 1.0f - 2.0f * m_clockHeight / m_height;
+    XMFLOAT4 white = {1.0f, 1.0f, 1.0f, 1.0f};
 
-    // Draw semi-transparent black background (50% opacity, 20% larger)
-    float bgPadding = 0.2f; // 20% larger
-    float bgWidth = clockWidth * (1.0f + bgPadding);
-    float bgHeight = clockHeight * (1.0f + bgPadding);
-    float bgX = x - (clockWidth * bgPadding * 0.5f);
-    float bgY = y + (clockHeight * bgPadding * 0.5f);
-    
-    std::vector<Vertex> bgVertices;
-    XMFLOAT4 bgColor = {0.0f, 0.0f, 0.0f, 0.5f}; // Black, 50% transparent
-    
-    bgVertices.push_back({ {bgX, bgY, 0.0f}, bgColor, {-1.0f, -1.0f} });
-    bgVertices.push_back({ {bgX + bgWidth, bgY, 0.0f}, bgColor, {-1.0f, -1.0f} });
-    bgVertices.push_back({ {bgX, bgY - bgHeight, 0.0f}, bgColor, {-1.0f, -1.0f} });
-
-    bgVertices.push_back({ {bgX + bgWidth, bgY, 0.0f}, bgColor, {-1.0f, -1.0f} });
-    bgVertices.push_back({ {bgX + bgWidth, bgY - bgHeight, 0.0f}, bgColor, {-1.0f, -1.0f} });
-    bgVertices.push_back({ {bgX, bgY - bgHeight, 0.0f}, bgColor, {-1.0f, -1.0f} });
+    Vertex vertices[6] = {
+        { {x, 1.0f, 0.0f}, white, {0.0f, 0.0f} },
+        { {1.0f, 1.0f, 0.0f}, white, {1.0f, 0.0f} },
+        { {x, y, 0.0f}, white, {0.0f, 1.0f} },
+        { {1.0f, 1.0f, 0.0f}, white, {1.0f, 0.0f} },
+        { {1.0f, y, 0.0f}, white, {1.0f, 1.0f} },
+        { {x, y, 0.0f}, white, {0.0f, 1.0f} }
+    };
 
     D3D11_MAPPED_SUBRESOURCE ms;
     m_context->Map(m_vertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &ms);
-    memcpy(ms.pData, bgVertices.data(), bgVertices.size() * sizeof(Vertex));
+    memcpy(ms.pData, vertices, sizeof(vertices));
     m_context->Unmap(m_vertexBuffer, 0);
 
     UINT stride = sizeof(Vertex);
@@ -1020,28 +1068,7 @@ void Renderer::RenderClock() {
     m_context->IASetInputLayout(m_inputLayout);
     m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     m_context->VSSetShader(m_vertexShader, NULL, 0);
-    m_context->PSSetShader(m_pixelShader, NULL, 0);
-
-    // Draw background (no texture)
-    m_context->Draw(6, 0);
-
-    // Now draw clock text on top
-    std::vector<Vertex> textVertices;
-    XMFLOAT4 textColor = {1.0f, 1.0f, 1.0f, 1.0f};
-    
-    textVertices.push_back({ {x, y, 0.0f}, textColor, {0.0f, 0.0f} });
-    textVertices.push_back({ {x + clockWidth, y, 0.0f}, textColor, {1.0f, 0.0f} });
-    textVertices.push_back({ {x, y - clockHeight, 0.0f}, textColor, {0.0f, 1.0f} });
-
-    textVertices.push_back({ {x + clockWidth, y, 0.0f}, textColor, {1.0f, 0.0f} });
-    textVertices.push_back({ {x + clockWidth, y - clockHeight, 0.0f}, textColor, {1.0f, 1.0f} });
-    textVertices.push_back({ {x, y - clockHeight, 0.0f}, textColor, {0.0f, 1.0f} });
-
-    m_context->Map(m_vertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &ms);
-    memcpy(ms.pData, textVertices.data(), textVertices.size() * sizeof(Vertex));
-    m_context->Unmap(m_vertexBuffer, 0);
-
-    m_context->IASetVertexBuffers(0, 1, &m_vertexBuffer, &stride, &offset);
+    m_context->PSSetShader(m_clockShader, NULL, 0);
     m_context->PSSetShaderResources(0, 1, &m_clockSRV);
 
     m_context->Draw(6, 0);

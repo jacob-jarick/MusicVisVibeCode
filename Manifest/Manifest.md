@@ -74,17 +74,18 @@ See `Manifest/Visualizations/Spectrum/Manifest.md` for detailed specifications.
 - **Help Menu**: Displays list of keyboard shortcuts.
 - **Info Overlay**: Displays debug info (FPS, Decay Rate, Audio Scale, Playing Status, Current Vis Name).
 - **Clock**: Digital style clock.
-  - **Font**: Large.
+  - **Font**: Large (1/16 of screen height), bold Consolas.
+  - **Text**: White at 70% opacity, so the visualization shows through the characters.
   - **Alignment**: Right aligned.
-  - **Background**: Black tinted box (~50% transparency), 20% wider and taller than text.
+  - **Halo**: Soft blurred see-through black glow around each character. No background box.
   - **Format**:
     ```
     HH:MM:SS
     DD/MM/YYYY
     Day Of Week
     ```
-  - **Note**: Clock should be its own box and font size and not shared with Info and Help OSD.
-- **Behavior**: Help, Info, and Clock are mutually exclusive.
+  - **Note**: Clock has its own texture and shader, not shared with Info and Help OSD.
+- **Behavior**: Help, Info, and Clock are mutually exclusive. The clock is hidden while Help, Info or the disable menu is open and returns when they close.
 
 ## Startup Behavior
 - Always load a random background if available.

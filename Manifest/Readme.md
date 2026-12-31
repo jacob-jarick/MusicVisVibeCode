@@ -192,11 +192,13 @@ clock should be right alined.
 
 Clock font should be large.
 
+Clock text:
+
+- white, at 70% opacity (70% solid, 30% see-through), so the visualisation shows through the letters and numbers
+
 Clock background:
 
-Tinted box behind clock to make font more legible.
-Tint should be black ~50% transparency.
-Background box should be just 20% wider and taller than clock text.
-
-Clock should be its own box and font size and not shared with Info and Help OSD
+- no box
+- each letter and number has a halo: a soft, blurred, see-through black glow around it (design tools call this an "outer glow")
+- the halo keeps the clock readable on bright backgrounds
 
