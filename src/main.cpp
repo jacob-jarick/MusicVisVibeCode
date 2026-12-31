@@ -43,16 +43,19 @@ int main(int argc, char* argv[]) {
                 } else if (visName == "circle" || visName == "4") {
                     startVis = 4;
                     std::cout << "Starting with Circle visualization" << std::endl;
+                } else if (visName == "outrun" || visName == "or" || visName == "5") {
+                    startVis = 5;
+                    std::cout << "Starting with OutRun visualization" << std::endl;
                 } else {
                     std::cout << "Unknown visualization: " << visName << std::endl;
-                    std::cout << "Available: spectrum (0), cybervalley2/cv2 (1), linefader/lf (2), spectrum2/s2 (3), circle (4)" << std::endl;
+                    std::cout << "Available: spectrum (0), cybervalley2/cv2 (1), linefader/lf (2), spectrum2/s2 (3), circle (4), outrun/or (5)" << std::endl;
                 }
                 i++; // Skip next arg
             }
         } else if (arg == "--help" || arg == "-h") {
             std::cout << "Usage: MusicVisVibeCode [options]" << std::endl;
             std::cout << "  --vis, -v <name>      Start with specific visualization" << std::endl;
-            std::cout << "                        Options: spectrum (0), cybervalley2/cv2 (1), linefader/lf (2), spectrum2/s2 (3), circle (4)" << std::endl;
+            std::cout << "                        Options: spectrum (0), cybervalley2/cv2 (1), linefader/lf (2), spectrum2/s2 (3), circle (4), outrun/or (5)" << std::endl;
             std::cout << "  --timeout, -t <sec>   Exit after N seconds (for testing)" << std::endl;
             std::cout << "  --snapshot, -s <sec>  Take screenshot after N seconds (saved to snapshot.png)" << std::endl;
             std::cout << "\nControls:" << std::endl;

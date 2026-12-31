@@ -17,7 +17,8 @@ public:
     std::wstring currentBgPath;
     
     // Visualization states
-    int currentVis = 0;  // 0=Spectrum, 1=CyberValley2, 2=LineFader, 3=Spectrum2, 4=Circle
+    static constexpr int VIS_COUNT = 6;
+    int currentVis = 0;  // 0=Spectrum, 1=CyberValley2, 2=LineFader, 3=Spectrum2, 4=Circle, 5=OutRun
     std::vector<bool> visEnabled;  // Track which visualizations are enabled
     
     // Spectrum settings
@@ -46,6 +47,10 @@ public:
     int circlePeakMode = 0;            // 0=Inside, 1=Outside, 2=Both
     bool circleZoomOut = false;        // false = zoom in, true = zoom out
     bool circleFillMode = false;       // false = line only, true = filled
+
+    // OutRun settings
+    float orSpeed = 100.0f;
+    bool orDayMode = true;
     
     // Config management
     bool Load();

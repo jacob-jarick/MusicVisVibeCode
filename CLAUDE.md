@@ -52,6 +52,7 @@ Test builds using CLI arguments to verify the executable doesn't crash:
 ./MusicVisVibeCode.exe --vis linefader --timeout 5
 ./MusicVisVibeCode.exe --vis spectrum2 --timeout 5
 ./MusicVisVibeCode.exe --vis circle --timeout 5
+./MusicVisVibeCode.exe --vis outrun --timeout 5
 
 # Get help
 ./MusicVisVibeCode.exe --help

@@ -4,6 +4,7 @@
 #include "../visualizations/LineFaderVis.h"
 #include "../visualizations/Spectrum2Vis.h"
 #include "../visualizations/CircleVis.h"
+#include "../visualizations/OutRunVis.h"
 #include <vector>
 #include <algorithm>
 #include <string>
@@ -62,7 +63,7 @@ Renderer::Renderer(AudioEngine& audioEngine) : m_audioEngine(audioEngine) {
 
 Renderer::~Renderer() {
     // Cleanup all visualizations
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < Config::VIS_COUNT; i++) {
         if (m_visualizations[i]) {
             m_visualizations[i]->Cleanup();
         }
@@ -173,7 +174,7 @@ bool Renderer::Initialize(HINSTANCE hInstance, int width, int height, int startV
     // Create Dynamic Vertex Buffer
     D3D11_BUFFER_DESC bd = {0};
     bd.Usage = D3D11_USAGE_DYNAMIC;
-    bd.ByteWidth = sizeof(Vertex) * 50000; // Enough for complex visualizations
+    bd.ByteWidth = sizeof(Vertex) * 300000; // Enough for complex visualizations
     bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     m_device->CreateBuffer(&bd, NULL, &m_vertexBuffer);
@@ -211,18 +212,19 @@ bool Renderer::Initialize(HINSTANCE hInstance, int width, int height, int startV
     m_visualizations[2] = std::make_unique<LineFaderVis>();
     m_visualizations[3] = std::make_unique<Spectrum2Vis>();
     m_visualizations[4] = std::make_unique<CircleVis>();
-    
+    m_visualizations[5] = std::make_unique<OutRunVis>();
+
     // Initialize all visualizations
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < Config::VIS_COUNT; i++) {
         m_visualizations[i]->Initialize(m_device, m_context, width, height);
     }
 
     // Load config and apply settings
     m_config.Load();
     LoadConfigIntoState();
-    
+
     // Apply command line visualization override (after config load)
-    if (startVis >= 0 && startVis <= 4) {
+    if (startVis >= 0 && startVis < Config::VIS_COUNT) {
         m_currentVis = (Visualization)startVis;
     }
     
@@ -363,7 +365,7 @@ void Renderer::Render() {
     // Update current visualization
     const AudioData& audioData = m_audioEngine.GetData();
     int visIndex = (int)m_currentVis;
-    if (visIndex >= 0 && visIndex < 5 && m_visualizations[visIndex]) {
+    if (visIndex >= 0 && visIndex < Config::VIS_COUNT && m_visualizations[visIndex]) {
         m_visualizations[visIndex]->Update(deltaTime, audioData, m_useNormalized,
                                           m_vertexBuffer, m_inputLayout,
                                           m_vertexShader, m_pixelShader);
@@ -545,7 +547,7 @@ void Renderer::RenderOSD() {
         osdText = "VISUALIZATION MENU:\n\n";
         osdText += "Press number to toggle:\n\n";
         
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < Config::VIS_COUNT; i++) {
             osdText += std::to_string(i + 1) + ": " + GetVisualizationName(i);
             osdText += (m_config.visEnabled[i] ? " [ENABLED]\n" : " [DISABLED]\n");
         }
@@ -562,7 +564,7 @@ void Renderer::RenderOSD() {
                   "F: Toggle Fullscreen\n"
                   "B: Random Background\n"
                   "[/]: Prev/Next Background\n"
-                  "1-5: Jump to Vis\n"
+                  "1-6: Jump to Vis\n"
                   "Left/Right: Change Vis\n"
                   "R: Random Vis\n"
                   "ESC: Quit\n\n"
@@ -622,6 +624,12 @@ void Renderer::RenderOSD() {
             ss << "  Z: Toggle Direction\n";
             ss << "Fill: " << (m_config.circleFillMode ? "On" : "Off") << "\n";
             ss << "  P: Toggle Fill\n";
+        } else if (m_currentVis == Visualization::OutRun) {
+            ss << "SETTINGS:\n";
+            ss << "Scroll Speed: " << (int)m_config.orSpeed << "%\n";
+            ss << "  -/=: Adjust Speed\n";
+            ss << "Mode: " << (m_config.orDayMode ? "Day" : "Night") << "\n";
+            ss << "  V: Toggle Day/Night\n";
         }
         osdText = ss.str();
     }
@@ -756,7 +764,7 @@ void Renderer::LoadRandomBackground() {
 void Renderer::HandleInput(WPARAM key) {
     // First, try delegating to current visualization
     int visIndex = (int)m_currentVis;
-    if (visIndex >= 0 && visIndex < 5 && m_visualizations[visIndex]) {
+    if (visIndex >= 0 && visIndex < Config::VIS_COUNT && m_visualizations[visIndex]) {
         m_visualizations[visIndex]->HandleInput(key);
         // If visualization handled it, we might need to save config
         SaveStateToConfig();
@@ -828,58 +836,15 @@ void Renderer::HandleInput(WPARAM key) {
             m_currentVis = (Visualization)nextVis;
             SaveStateToConfig();
         }
-    } else if (key == '1') {
+    } else if (key >= '1' && key < '1' + Config::VIS_COUNT) {
+        int index = (int)(key - '1');
         if (m_showDisableMenu) {
-            // Toggle Spectrum enabled/disabled
-            m_config.visEnabled[0] = !m_config.visEnabled[0];
+            // Toggle enabled/disabled
+            m_config.visEnabled[index] = !m_config.visEnabled[index];
             m_config.isDirty = true;
         } else {
-            if (m_config.visEnabled[0]) {
-                m_currentVis = Visualization::Spectrum;
-                SaveStateToConfig();
-            }
-        }
-    } else if (key == '2') {
-        if (m_showDisableMenu) {
-            // Toggle CyberValley2 enabled/disabled
-            m_config.visEnabled[1] = !m_config.visEnabled[1];
-            m_config.isDirty = true;
-        } else {
-            if (m_config.visEnabled[1]) {
-                m_currentVis = Visualization::CyberValley2;
-                SaveStateToConfig();
-            }
-        }
-    } else if (key == '3') {
-        if (m_showDisableMenu) {
-            // Toggle LineFader enabled/disabled
-            m_config.visEnabled[2] = !m_config.visEnabled[2];
-            m_config.isDirty = true;
-        } else {
-            if (m_config.visEnabled[2]) {
-                m_currentVis = Visualization::LineFader;
-                SaveStateToConfig();
-            }
-        }
-    } else if (key == '4') {
-        if (m_showDisableMenu) {
-            // Toggle Spectrum2 enabled/disabled
-            m_config.visEnabled[3] = !m_config.visEnabled[3];
-            m_config.isDirty = true;
-        } else {
-            if (m_config.visEnabled[3]) {
-                m_currentVis = Visualization::Spectrum2;
-                SaveStateToConfig();
-            }
-        }
-    } else if (key == '5') {
-        if (m_showDisableMenu) {
-            // Toggle Circle enabled/disabled
-            m_config.visEnabled[4] = !m_config.visEnabled[4];
-            m_config.isDirty = true;
-        } else {
-            if (m_config.visEnabled[4]) {
-                m_currentVis = Visualization::Circle;
+            if (m_config.visEnabled[index]) {
+                m_currentVis = (Visualization)index;
                 SaveStateToConfig();
             }
         }
@@ -889,7 +854,7 @@ void Renderer::HandleInput(WPARAM key) {
         } else {
             // Random enabled visualization
             std::vector<int> enabledVis;
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < Config::VIS_COUNT; i++) {
                 if (m_config.visEnabled[i]) enabledVis.push_back(i);
             }
             if (!enabledVis.empty()) {
@@ -912,12 +877,13 @@ std::string Renderer::GetVisualizationName(int vis) {
         case 2: return "LineFader";
         case 3: return "Spectrum2";
         case 4: return "Circle";
+        case 5: return "OutRun";
         default: return "Unknown";
     }
 }
 
 int Renderer::GetNextEnabledVis(int currentVis, bool forward) {
-    int numVis = 5;
+    int numVis = Config::VIS_COUNT;
     int nextVis = currentVis;
     int attempts = 0;
     
@@ -950,7 +916,7 @@ void Renderer::LoadConfigIntoState() {
     m_currentVis = (Visualization)m_config.currentVis;
     
     // Load visualization states
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < Config::VIS_COUNT; i++) {
         if (m_visualizations[i]) {
             m_visualizations[i]->LoadState(m_config, i);
         }
@@ -975,7 +941,7 @@ void Renderer::SaveStateToConfig() {
     m_config.currentVis = (int)m_currentVis;
     
     // Save visualization states
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < Config::VIS_COUNT; i++) {
         if (m_visualizations[i]) {
             m_visualizations[i]->SaveState(m_config, i);
         }
@@ -989,7 +955,7 @@ void Renderer::ResetToDefaults() {
     LoadConfigIntoState();
     
     // Reset all visualizations to defaults
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < Config::VIS_COUNT; i++) {
         if (m_visualizations[i]) {
             m_visualizations[i]->ResetToDefaults();
         }
@@ -1143,7 +1109,15 @@ void Renderer::SaveSnapshot(const std::string& filename) {
     BYTE* dest = (BYTE*)bitmapData.Scan0;
 
     for (UINT y = 0; y < backBufferDesc.Height; y++) {
-        memcpy(dest + y * bitmapData.Stride, source + y * mapped.RowPitch, backBufferDesc.Width * 4);
+        const BYTE* src = source + y * mapped.RowPitch;
+        BYTE* dst = dest + y * bitmapData.Stride;
+        // The backbuffer is RGBA but GDI+ expects BGRA. Alpha is forced opaque to match the screen.
+        for (UINT x = 0; x < backBufferDesc.Width; x++, src += 4, dst += 4) {
+            dst[0] = src[2];
+            dst[1] = src[1];
+            dst[2] = src[0];
+            dst[3] = 255;
+        }
     }
 
     bitmap->UnlockBits(&bitmapData);

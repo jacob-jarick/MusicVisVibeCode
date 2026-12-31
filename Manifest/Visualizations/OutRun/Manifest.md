@@ -1,0 +1,37 @@
+# OutRun - Agent Manifest
+
+Derived from [Readme.md](Readme.md). Name: `outrun` / `or`, index 5 (number key 6).
+
+## Controls
+| Key | Action |
+| --- | --- |
+| `V` | Toggle day / night |
+| `-` / `=` | Scroll speed down / up (50-250%, step 10) |
+
+Sample window per ridge line is `25 / speed` seconds: 0.5s at 50%, 0.25s at 100%, 0.1s at 250%.
+
+## Terrain
+- **Spectrum**: bins 0-223 split into 24 roughly logarithmic buckets, peak value per bucket, mild treble boost.
+- **Layout**: flat road in the middle, hills mirrored on both sides. Treble next to the road, bass on the outer edge. Columns beyond the bass edge are scenery that repeats the buckets.
+- **Motion**: always away from the viewer. The front ridge at the bottom of the screen is live; after each sample window it is committed and travels to the horizon.
+- **Committed rows never change.** Rocky variation is seeded per row, so a ridge keeps its shape.
+- **Silence**: no new audio for 0.2s gives flat rows (loopback capture stops sending data when nothing plays).
+
+## Rendering
+- CPU perspective projection; painter's algorithm (rows far to near, columns outside in). No depth buffer.
+- Solid dark faces hide whatever is behind them; wireframe drawn over them.
+- Lines are feathered for anti-aliasing. Newest lines are brighter and thicker; far lines fade out.
+- The 20 nearest rows get an interpolated grid line between them so cells stay roughly square.
+
+## Sky
+| | Day | Night |
+| --- | --- | --- |
+| Sky | Purple haze | Deep navy to purple |
+| Orb | Orange striped sun | Striped moon, blue fading to purple |
+| Glow | Warm pink | Soft blue |
+| Grid | Yellow | Fluorescent blue |
+| Stars | None | Slow drift and twinkle |
+
+The orb is circular, with its bottom 20% below the horizon.
+
+Day colours are deliberately yellow and orange (approved on screen), although the Readme asks for a blue grid; blue is used at night.

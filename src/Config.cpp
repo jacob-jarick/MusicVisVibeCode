@@ -5,9 +5,9 @@
 #include <filesystem>
 
 Config::Config() {
-    // Initialize with 5 visualizations, all enabled by default
-    visEnabled = {true, true, true, true, true};
-    
+    // All visualizations are enabled by default
+    visEnabled.assign(VIS_COUNT, true);
+
     // Get config path
     WCHAR path[MAX_PATH];
     if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, 0, path))) {
@@ -79,6 +79,8 @@ bool Config::Load() {
         else if (key == "circlePeakMode") circlePeakMode = std::stoi(value);
         else if (key == "circleZoomOut") circleZoomOut = (value == "1" || value == "true");
         else if (key == "circleFillMode") circleFillMode = (value == "1" || value == "true");
+        else if (key == "orSpeed") orSpeed = std::stof(value);
+        else if (key == "orDayMode") orDayMode = (value == "1" || value == "true");
         else if (key == "visEnabled") {
             // Parse comma-separated list of 0/1
             visEnabled.clear();
@@ -87,6 +89,8 @@ bool Config::Load() {
             while (std::getline(ss, item, ',')) {
                 visEnabled.push_back(item == "1" || item == "true");
             }
+            // Older configs list fewer visualizations
+            visEnabled.resize(VIS_COUNT, true);
         }
     }
     
@@ -152,8 +156,12 @@ bool Config::Save() {
     file << "circleBlurRate=" << circleBlurRate << "\n";
     file << "circlePeakMode=" << circlePeakMode << "\n";
     file << "circleZoomOut=" << (circleZoomOut ? "1" : "0") << "\n";
-    file << "circleFillMode=" << (circleFillMode ? "1" : "0") << "\n";
-    
+    file << "circleFillMode=" << (circleFillMode ? "1" : "0") << "\n\n";
+
+    file << "# OutRun Settings\n";
+    file << "orSpeed=" << orSpeed << "\n";
+    file << "orDayMode=" << (orDayMode ? "1" : "0") << "\n";
+
     file.close();
     isDirty = false;
     std::cout << "Config saved successfully" << std::endl;
@@ -170,22 +178,22 @@ void Config::Reset() {
     currentBgPath = L"";
     
     currentVis = 0;
-    visEnabled = {true, true, true, true, true};
-    
+    visEnabled.assign(VIS_COUNT, true);
+
     spectrumDecayRate = 5.0f;
-    
+
     cv2Time = 0.0f;
     cv2Speed = 50.0f;
     cv2SunMode = false;
     cv2ShowGrid = true;
-    
+
     lfScrollSpeed = 5;
     lfFadeRate = 0.005f;
     lfMirrorMode = 0;
-    
+
     s2DecayRate = 5.0f;
     s2MirrorMode = 0;
-    
+
     circleRotationSpeed = 0.1f;
     circleFadeRate = 1.0f;
     circleZoomRate = 1.0f;
@@ -193,6 +201,9 @@ void Config::Reset() {
     circlePeakMode = 0;
     circleZoomOut = false;
     circleFillMode = false;
+
+    orSpeed = 100.0f;
+    orDayMode = true;
     
     isDirty = true;
     std::cout << "Config reset to defaults" << std::endl;
