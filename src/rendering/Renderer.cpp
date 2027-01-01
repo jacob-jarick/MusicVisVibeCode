@@ -687,6 +687,11 @@ void Renderer::RenderOSD() {
             ss << "  Up/Down: Adjust\n";
             ss << "Camera Tilt: " << m_config.orCamTilt << " deg\n";
             ss << "  Q/A: Look Up/Down\n";
+            const char* balanceModes[] = {"None", "Tilt", "Perceived Loudness"};
+            int balance = m_config.orSpectrumBalance;
+            if (balance < 0 || balance > 2) balance = 1;
+            ss << "Balance: " << balanceModes[balance] << "\n";
+            ss << "  Z: Cycle Balance\n";
         }
         osdText = ss.str();
     }

@@ -25,22 +25,23 @@ A music visualization application using C++, WASAPI for audio capture, and Direc
 **Data Structure**:
 The engine must expose a struct/class with the following accessible data:
 
-- `bool playing`: True if audio is detected, False if no audio for > 3 seconds.
-- `float Spectrum[256]`: Current spectrum values (0.0 - 1.0).
+- `bool playing`: True while the most recent captured audio packet contained sound, False when WASAPI reports that packet as `AUDCLNT_BUFFERFLAGS_SILENT`. There is no hold timer: when nothing is playing, loopback capture stops delivering packets, so `playing` (and the spectrum) simply keep their last values. Visualizations that need "no audio" handling must detect stale data themselves (see OutRun).
+- `float Spectrum[256]`: Current spectrum values — `sqrt(|FFT bin|)` from a 512-point Hann-windowed, DC-removed FFT. Not clamped; raw values can exceed 1.0 (the AGC multiplier is what brings the loudest bin to 1.0).
 - `float History[60][256]`: Circular buffer of last 60 spectrum frames.
   - `History[0]` is the most recent.
   - `History[59]` is the oldest.
   - Implementation should use an index offset rather than shifting array values.
-- `float Scale`: Volume scale factor (0.0 - 1.0) for normalization.
+- `float Scale`: Normalization **multiplier** (not a ceiling): `Scale = 1.0 / peak`, where `peak` is the tracked AGC peak. Capped at 1.5 (see Scaling Logic below); no lower bound.
 - `float SpectrumNormalized[256]`: `Spectrum` values normalized by `Scale`.
 - `float HistoryNormalized[60][256]`: `History` values normalized by `Scale`.
 - `float SpectrumHighestSample[256]`: For each frequency bin, the maximum value from the last 6 frames of `HistoryNormalized`.
 
-**Scaling Logic (AGC)**:
-- **Expansion (Immediate)**: If any value in the raw `Spectrum` array exceeds the current `Scale` (ceiling), immediately set `Scale` to that new peak value.
-- **Contraction (Gradual)**: If the maximum value of the current `Spectrum` is less than the current `Scale`, reduce `Scale` by 5% per second.
-- **Floor**: Define a `MIN_SCALE` (e.g., 0.001) to prevent the scale from dropping to zero.
-- **Note**: `Scale` variable in `AudioData` represents the "Ceiling" or "Max Value". Normalization should be `Raw / Scale`.
+**Scaling Logic (AGC)** — as implemented in `src/audio/AudioEngine.cpp` (`PerformFFT`):
+- The engine tracks a **peak** (`peak = 1 / Scale`, recovered from `Scale` each frame) and exposes its reciprocal as `Scale`. Normalization is `SpectrumNormalized = clamp(Spectrum * Scale, 0, 1)`.
+- **Expansion (Immediate)**: If the frame's maximum raw `Spectrum` value exceeds `peak`, `peak` snaps to that value immediately.
+- **Contraction (Gradual)**: Otherwise `peak -= peak * 0.50 * deltaTime` — 50% per second, i.e. an exponential decay with a roughly 2 second time constant. `deltaTime` is measured between FFT frames.
+- **Ceiling**: `peak` is clamped to a minimum of `0.667`, so `Scale <= 1.5`. There is no `MIN_SCALE` floor in the current code: for loud input `Scale` approaches 0.
+- **Note**: `Scale` is a **multiplier** (`Raw * Scale`), not the "Ceiling / Max Value" with `Raw / Scale` normalization described in older notes. `tests/ScalingTest.cpp` models the same multiplier logic.
 
 ### 2. Visualization Interface
 Visualizations should consume the data structure provided by the Audio Engine.

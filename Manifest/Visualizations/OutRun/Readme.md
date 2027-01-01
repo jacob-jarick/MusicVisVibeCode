@@ -13,7 +13,10 @@ Bass buckets will be on the outer edge and high frequency in the middle.
 - `s` cycle scaling of the hills, none to max in 20% steps
 - `up arrow` / `down arrow` - raise / lower the camera
 - `q` / `a` - tilt the camera to look up / down, up to 20 degrees each way
-- `z` TODO: change spectrum scaling: none, current (need to name), winamp inspired (need to name), agents suggestions
+- `z` cycle the spectrum balancing (which frequencies the hills favour):
+  - none - the buckets straight from the engine, no treble lift and no valley taper
+  - tilt - a gentle lift that rises with frequency (up to +80% on the highest bucket), plus the valley taper - the look it has now, and the default
+  - perceived loudness - winamp style: gain rises with frequency so typical music looks even instead of all-bass, then the valley taper so the middle still reads as a valley
 
 # Scene
 

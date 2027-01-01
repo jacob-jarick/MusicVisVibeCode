@@ -82,6 +82,7 @@ bool Config::Load() {
         else if (key == "orLogPercent") orLogPercent = std::stoi(value);
         else if (key == "orCamHeight") orCamHeight = std::stof(value);
         else if (key == "orCamTilt") orCamTilt = std::stoi(value);
+        else if (key == "orSpectrumBalance") orSpectrumBalance = std::stoi(value);
         else if (key == "visEnabled") {
             // Parse comma-separated list of 0/1
             visEnabled.clear();
@@ -168,6 +169,7 @@ bool Config::Save() {
     file << "orLogPercent=" << orLogPercent << "\n";
     file << "orCamHeight=" << orCamHeight << "\n";
     file << "orCamTilt=" << orCamTilt << "\n";
+    file << "orSpectrumBalance=" << orSpectrumBalance << "\n";
 
     file.close();
     isDirty = false;
@@ -209,6 +211,7 @@ void Config::Reset() {
     orLogPercent = 100;
     orCamHeight = 1.5f;
     orCamTilt = 0;
+    orSpectrumBalance = 1;
     
     isDirty = true;
     std::cout << "Config reset to defaults" << std::endl;

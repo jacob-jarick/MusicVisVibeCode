@@ -68,7 +68,40 @@ bool OutRunVis::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, i
         star.twinkle = unit(rng) * TWO_PI;
     }
 
+    UpdateBuckets();
+    UpdateBalanceGains();
+
     return true;
+}
+
+// Bins 1..223 are split into 24 roughly logarithmic buckets. Bin 0 is skipped because the engine
+// removes DC before the FFT, so it never carries any sound.
+void OutRunVis::UpdateBuckets() {
+    const int usableSpan = USABLE_BINS_END - FIRST_BIN;
+    int startBin = FIRST_BIN;
+    for (int i = 0; i < NUM_BUCKETS; i++) {
+        int endBin = FIRST_BIN + (int)(powf((i + 1) / (float)NUM_BUCKETS, 1.8f) * usableSpan + 0.5f);
+        endBin = std::max(endBin, startBin + 1);
+        m_bucketEdge[i] = startBin;
+        m_bucketEdge[i + 1] = endBin;
+        m_bucketCentre[i] = sqrtf((float)startBin * (float)(endBin - 1));
+        startBin = endBin;
+    }
+}
+
+// Z modes. Only the ratio between buckets matters for the perceived loudness curve, so the bin
+// centres stand in for frequency and the sample rate cancels out.
+void OutRunVis::UpdateBalanceGains() {
+    const float bassCentre = std::max(m_bucketCentre[0], 1.0f);
+    for (int i = 0; i < NUM_BUCKETS; i++) {
+        if (m_balance == Balance::None) {
+            m_balanceGain[i] = 1.0f;
+        } else if (m_balance == Balance::Tilt) {
+            m_balanceGain[i] = 1.0f + 0.8f * i / (NUM_BUCKETS - 1);
+        } else {
+            m_balanceGain[i] = std::clamp(sqrtf(m_bucketCentre[i] / bassCentre), 1.0f, GAIN_CAP);
+        }
+    }
 }
 
 void OutRunVis::Cleanup() {
@@ -111,23 +144,16 @@ OutRunVis::Row OutRunVis::SampleBuckets(float deltaTime, const AudioData& audioD
     if (!audioData.playing || m_staleTime > 0.2f) return sample;
 
     const float* spectrum = useNormalized ? audioData.SpectrumHighestSample : audioData.Spectrum;
-    const int usableBins = 224;
-    int startBin = 0;
 
     for (int i = 0; i < NUM_BUCKETS; i++) {
-        // Roughly logarithmic, but every bucket gets at least one bin
-        int endBin = (int)(powf((i + 1) / (float)NUM_BUCKETS, 1.8f) * usableBins + 0.5f);
-        endBin = std::max(endBin, startBin + 1);
-
         float highest = 0.0f;
-        for (int bin = startBin; bin < endBin && bin < usableBins; bin++) {
+        for (int bin = m_bucketEdge[i]; bin < m_bucketEdge[i + 1]; bin++) {
             highest = std::max(highest, spectrum[bin]);
         }
 
-        // Lift the treble, which is otherwise too quiet to form visible hills
-        float tilt = 1.0f + 0.8f * i / (NUM_BUCKETS - 1);
-        sample[i] = std::clamp(highest * tilt, 0.0f, 1.0f);
-        startBin = endBin;
+        // The balancing gain is applied here, before the clamp, so the profile envelope stays the
+        // ceiling on how tall a column can get. AudioData itself is never modified.
+        sample[i] = std::clamp(highest * m_balanceGain[i], 0.0f, 1.0f);
     }
 
     return sample;
@@ -159,8 +185,10 @@ OutRunVis::Profile OutRunVis::BuildProfile(const Row& row, unsigned serial) cons
         float envelope = 1.0f;
         if (i <= NUM_BUCKETS) {
             bucket = NUM_BUCKETS - i;
-            float t = (i - 1) / (float)(NUM_BUCKETS - 1);
-            envelope = 0.15f + 0.85f * t * t * (3.0f - 2.0f * t);  // Keeps the road valley open
+            if (m_balance != Balance::None) {
+                float t = (i - 1) / (float)(NUM_BUCKETS - 1);
+                envelope = 0.15f + 0.85f * t * t * (3.0f - 2.0f * t);  // Keeps the road valley open
+            }
         } else {
             bucket = std::min(3 * (i - NUM_BUCKETS) - 1, NUM_BUCKETS - 1);
         }
@@ -467,12 +495,22 @@ void OutRunVis::HandleInput(WPARAM key) {
         m_camTilt = std::min(MAX_TILT, m_camTilt + TILT_STEP);
     } else if (key == 'A') {
         m_camTilt = std::max(-MAX_TILT, m_camTilt - TILT_STEP);
+    } else if (key == 'Z') {
+        // Cycle spectrum balancing: None -> Tilt -> Perceived Loudness -> None
+        if (m_balance == Balance::None) {
+            m_balance = Balance::Tilt;
+        } else if (m_balance == Balance::Tilt) {
+            m_balance = Balance::PerceivedLoudness;
+        } else {
+            m_balance = Balance::None;
+        }
+        UpdateBalanceGains();
     }
 }
 
 std::string OutRunVis::GetHelpText() const {
     return "V: Toggle Day/Night\n-/=: Adjust Scroll Speed\nS: Cycle Log Scaling\n"
-           "Up/Down: Camera Height\nQ/A: Look Up/Down";
+           "Up/Down: Camera Height\nQ/A: Look Up/Down\nZ: Cycle Spectrum Balance";
 }
 
 void OutRunVis::ResetToDefaults() {
@@ -481,6 +519,8 @@ void OutRunVis::ResetToDefaults() {
     m_logPercent = 100;
     m_camHeight = DEFAULT_CAM_HEIGHT;
     m_camTilt = 0;
+    m_balance = Balance::Tilt;
+    UpdateBalanceGains();
 }
 
 void OutRunVis::SaveState(Config& config, int visIndex) {
@@ -489,6 +529,7 @@ void OutRunVis::SaveState(Config& config, int visIndex) {
     config.orLogPercent = m_logPercent;
     config.orCamHeight = m_camHeight;
     config.orCamTilt = m_camTilt;
+    config.orSpectrumBalance = (int)m_balance;
 }
 
 void OutRunVis::LoadState(Config& config, int visIndex) {
@@ -498,4 +539,6 @@ void OutRunVis::LoadState(Config& config, int visIndex) {
     m_logPercent = std::clamp(config.orLogPercent, 0, 100) / LOG_STEP * LOG_STEP;
     m_camHeight = std::clamp(config.orCamHeight, MIN_CAM_HEIGHT, MAX_CAM_HEIGHT);
     m_camTilt = std::clamp(config.orCamTilt, -MAX_TILT, MAX_TILT);
+    m_balance = (Balance)std::clamp(config.orSpectrumBalance, 0, 2);
+    UpdateBalanceGains();
 }
