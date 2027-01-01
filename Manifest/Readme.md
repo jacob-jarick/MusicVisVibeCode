@@ -1,45 +1,48 @@
 # About
 
-This is my plain english description, this file will remain simple and high level.
+all `Readme.md` files are plain simple english, simple terminology and a high level overview.
 
-manifest.md will serve as detailed agent guide.
+`Manifest.md` files are derived from the `Readme.md` in the same directory and serve as detailed agent guide.
 
 # Agent Notes
 
 ## Planning
 
-always read from updated Readme.md files and ensure Manifest.md file in same directory matches scope and direction outlined in Readme.md
+always read from updated `Readme.md` files and ensure `Manifest.md` file in same directory matches scope and direction outlined.
 
 ## Adding New Visualization
 
-1. Look at the vis Readme.md
-2. Generate Manifest.md
+1. Look at the vis `Readme.md`
+2. Generate `Manifest.md`
 3. Add Vis to CLI option --vis
 4. Ensure Vis is in Diable Menu
+5. All Vis options are to be saved to the users config file.
 
 ## Building
 
 always rebuild on code updates
 
-always call cmake by full path: "C:\Program Files\CMake\bin\cmake.exe"
+always call cmake by full path: `C:\Program Files\CMake\bin\cmake.exe`
 
-never run bare `cmake`: C:\Strawberry\c\bin comes first on the PATH and has strawberry perl's own older cmake (3.29.2) in it, so a bare `cmake` picks that one up and the build goes wrong
+never run bare `cmake`: `C:\Strawberry\c\bin` comes first on the PATH and has strawberry perl's own older cmake (3.29.2) in it, so a bare `cmake` picks that one up and the build goes wrong.
 
-strawberry's g++ and mingw32-make (also in C:\Strawberry\c\bin) are fine to use - they are the only compiler/make on this machine and the existing build folder already uses them. it is only strawberry's cmake that is banned
+strawberry's g++ and mingw32-make (also in C:\Strawberry\c\bin) are fine to use - they are the only compiler/make on this machine and the existing build folder already uses them. it is only strawberry's cmake that is banned.
 
-the build copies the Backgrounds folder next to the exe (post build step in CMakeLists.txt). the app looks for a "Backgrounds" folder relative to where you run the exe from, so the bundled images are found from both the repo root and build/
+the build copies the `Backgrounds` in the root folder (post build step in CMakeLists.txt). the app looks for a `Backgrounds` folder relative to where you run the exe from, so the bundled images are found from both the repo root and build/
 
-## testing
+## Testing
 
-for testing we have a way (run exe with --help ) to run a specific visualisation.
+for testing run a specific visualisation using the cli `--vis` option see `--help` for details.
+
 You should do this for each build, to ensure the build runs and doesnt just crash after 2-5 seconds.
 
-Ensure you test the newly added vis, use its name eg linefader and not its number which you sometimes mix up.
+Always test the newly added vis, and only use its name eg linefader.
 
-ensure you run with the timeout option
+ensure you run with the timeout option.
 
 # Project Folders and Files
 
+- gradients.json: colour gradients used in some visulations.
 - Backgrounds: collection of images that can be used as visualization backgrounds.
 - Manifest: Markdown files which serve as agent prompts.
 - Manifest/Readme.md: this file, purely jacobs notes
@@ -70,7 +73,8 @@ exposes an extremely simple set of structs visualisers can call for.
 
 Each History array is a circular buffer, latest tracked with index, dont shift each item but instead use an index to know where to start in the array.
 
-- boolean playing; true when the last captured audio packet had sound in it, false when windows flags the packet as silent. there is no 3 second timer - when nothing is playing windows stops sending packets, so playing and the spectrum just hold their last values. (outrun works around this by treating 0.2s of no new data as silence)
+- boolean playing; true when the last captured audio packet had sound in it, false when windows flags the packet as silent. there is no 3 second timer - when nothing is playing windows stops sending packets, so playing and the spectrum just hold their last values. work around this by treating 0.2s of no new data as silence.
+
 - float Spectrum[256]; the spectrum values. these are NOT 0-1, they are sqrt of the fft bin and can go above 1
 - float History[60][256]; the last 60 values of "Spectrum" 0 History[0] being most recent, History[60] being oldest
 - float Scale; a multiplier, NOT a ceiling: Scale = 1 / peak. so SpectrumNormalized = Spectrum * Scale
@@ -120,12 +124,10 @@ Visualizations will be ordered by name
 
 ### Vis Background
 
-Select randomly 1 picture from background folder and use as vis background (draw over image)
+If config does not have a background image set or the backrgound image is not found, select randomly 1 picture from background folder and use as vis background, the visualization draw overs the background.
 
 Image should be smoothly zoomed so no top / bottom or left and right black bars.
 Do not stretch but scale and crop as neccessary
-
-If a background is available, start with random background displayed always.
 
 ### Color Gradients
 
@@ -147,30 +149,12 @@ help menu should also show vis specific controls. put a blank line then Vis Cont
 
 ```
 Main:
-F1 - Help
-F2 - Info
-F3 - Clock
-F4 - Disable Menu
-F5 - Random Vis
-F6 - Toggle Background
-F7 - Previous Background
-F8 - Next Background
-F9 - Random Background
-F11 - Toggle Fullscreen
-F12 - Take screenshot of current buffer and copy to clipboard
-CTRL D - Reset All Settings
-1-5 - Jump to Vis
-Left/Right - Previous/Next Vis
-ESC - Quit
-
+Fx - example binding
 
 Current Vis:
 x - example binding
 ```
 
-(this is how it works now - the help overlay lists the global keys, then a blank line, `Current Vis (<name>):` and the vis keys)
-
-- 1-5: go to visualization 1-5 immediately, only if that vis is enabled. keys 0 and 6-9 do nothing (there are only 5 vis)
 - left arrow: previous enabled vis (wraps around; does nothing while the disable menu is open)
 - right arrow: next enabled vis (wraps back to start; does nothing while the disable menu is open)
 - CTRL D: reset all settings to defaults
@@ -201,7 +185,7 @@ config should store all main and visulization settings.
 
 Single resizable window
 
-starts with first available
+starts on first available display
 
 # OSD Notes
 
@@ -209,9 +193,7 @@ OSD display should be placed top right.
 
 ## Help and Info overlays
 
-the help and info overlays use the same styling as the clock (no box, white text at 70% opacity with the blurred black halo) but with a smaller font - about 75% of the clock font size. if the text would be taller than the screen the font shrinks further.
-
-the disable menu keeps the slightly tinted transparent box behind the fonts so its list stays easy to read.
+All menu OSD overlays use the same styling as the clock (no box, white text at 80% opacity with the blurred black halo) but with a smaller font - about 75% of the clock font size. if the text would be taller than the screen the font shrinks further.
 
 ## Clock
 
@@ -233,11 +215,10 @@ Clock font should be large.
 
 Clock text:
 
-- white, at 70% opacity (70% solid, 30% see-through), so the visualisation shows through the letters and numbers
+- white, at 60% opacity, so the visualisation shows through the letters and numbers
 
-Clock background:
+OSD background:
 
-- no box
-- each letter and number has a halo: a soft, blurred, see-through black glow around it (design tools call this an "outer glow")
-- the halo keeps the clock readable on bright backgrounds
+- each font character has a halo: a soft, blurred, see-through black glow around it (design tools call this an "outer glow")
+- the halo keeps the text readable on bright backgrounds
 
