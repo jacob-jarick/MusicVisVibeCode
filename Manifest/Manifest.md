@@ -71,13 +71,14 @@ Bindings as implemented in `Renderer::HandleInput` and shown in the in-game menu
 - `F8`: Next Background (wraps around; turns the Background on).
 - `F9`: Load a random background (always a new one; turns the Background on).
 - `F11`: Toggle Fullscreen.
+- `F12`: Screenshot of the current frame copied to the clipboard. Captures the back buffer exactly as rendered (background, visualization, clock/Help/Info/Disable menu) as a 32bpp bottom-up `CF_DIB` bitmap, so it pastes into Discord, Paint, Word, etc. No file is written.
 - `CTRL+D`: Reset all settings to defaults (main config and every visualization). Closes Help, Info, the Disable menu and turns the Clock off.
 - `Left Arrow`: Previous enabled visualization (wraps around).
 - `Right Arrow`: Next enabled visualization (wraps around).
 - `1`-`5`: Jump to visualization 1-5, only if it is enabled. With the Disable menu open, the same key toggles that visualization. Keys `0` and `6`-`9` have no binding (only 5 visualizations exist).
 - `ESC`: Quit application.
 
-`F10` and `F12` have no binding (F10 is Windows' menu-bar activation key, F12 Windows' debugger break key). `CTRL+D` is the only chord: it needs `GetKeyState(VK_CONTROL)` to be down and is the only destructive action, so it is kept off a bare F-key.
+`F10` has no binding and must do nothing: `Renderer::WindowProc` swallows `WM_SYSKEYDOWN` for `VK_F10` and any `WM_SYSCOMMAND` with `SC_KEYMENU`, because leaving them to `DefWindowProc` enters Windows' menu-activation modal loop - the loop stops returning to `Renderer::Run`, so the frame stops updating and the visualization looks paused until F10/ESC is pressed again. `CTRL+D` is the only chord: it needs `GetKeyState(VK_CONTROL)` to be down and is the only destructive action, so it is kept off a bare F-key.
 
 There is no `N` key: normalized vs raw is not toggleable, `useNormalized` is read from the config file only.
 

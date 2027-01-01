@@ -145,6 +145,7 @@ F7 - Previous Background
 F8 - Next Background
 F9 - Random Background
 F11 - Toggle Fullscreen
+F12 - Take screenshot of current buffer and copy to clipboard
 CTRL D - Reset All Settings
 1-5 - Jump to Vis
 Left/Right - Previous/Next Vis
@@ -173,6 +174,8 @@ x - example binding
 - F8: next backhround (wrap dir listing)
 - F9: change background randomly, but ensure we dont use the current one again. (dont go to black)
 - F11: toggle fullescreen
+- F12: take a screenshot of the current buffer and copy it to the clipboard (includes the background, vis and any overlay on screen)
+- F10: does nothing at all. Windows uses F10 to activate the window menu, which froze the render loop and looked like the vis had paused - so the app now swallows it
 
 n was removed - normalized values are always used (useNormalized only comes from the config file)
 

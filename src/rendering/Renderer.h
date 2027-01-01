@@ -54,6 +54,7 @@ private:
     float m_timeoutSeconds = 0.0f;
     float m_snapshotSeconds = 0.0f;
     bool m_snapshotTaken = false;
+    bool m_screenshotRequested = false;  // F12, captured before Present
     float m_runningTime = 0.0f;
 
     // OSD State
@@ -114,6 +115,7 @@ private:
     void DrawGlowQuad(ID3D11ShaderResourceView* srv, int width, int height);
     void CreateTextResources();
     void SaveSnapshot(const std::string& filename);
+    void CopyScreenshotToClipboard();
     
     // Config & Visualization Management
     void LoadConfigIntoState();

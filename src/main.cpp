@@ -65,6 +65,7 @@ int main(int argc, char* argv[]) {
             std::cout << "  F7/F8: Previous/Next Background" << std::endl;
             std::cout << "  F9: Random Background" << std::endl;
             std::cout << "  F11: Toggle Fullscreen" << std::endl;
+            std::cout << "  F12: Screenshot to Clipboard" << std::endl;
             std::cout << "  CTRL+D: Reset All Settings" << std::endl;
             std::cout << "  1-5: Jump to Vis" << std::endl;
             std::cout << "  Left/Right: Switch visualization" << std::endl;

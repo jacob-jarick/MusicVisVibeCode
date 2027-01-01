@@ -149,12 +149,13 @@ Global (defined in `Manifest/Manifest.md`):
 - `F7` / `F8` - Previous/next background
 - `F9` - Random background (from `Backgrounds/`)
 - `F11` - Toggle fullscreen
+- `F12` - Screenshot of the current frame copied to the clipboard
 - `CTRL+D` - Reset all settings to defaults
 - `Left` / `Right` - Previous/next enabled visualization
 - `1-5` - Select visualization 1-5 (only if enabled)
 - `ESC` - Quit
 
-`F10` and `F12` are unbound. Main controls are all F-keys plus a single `CTRL+D` chord, so they never collide with the letter/punctuation visualization keys.
+`F10` is unbound and swallowed (`WM_SYSKEYDOWN`/`VK_F10` and `WM_SYSCOMMAND`/`SC_KEYMENU` are dropped in `Renderer::WindowProc`) so it never reaches `DefWindowProc`: Windows' menu-activation modal loop blocks the render loop and makes the vis look paused. Main controls are all F-keys plus a single `CTRL+D` chord, so they never collide with the letter/punctuation visualization keys.
 
 Each visualization can define additional controls shown in help overlay.
 

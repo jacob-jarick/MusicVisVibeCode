@@ -118,6 +118,21 @@ LRESULT CALLBACK Renderer::WindowProc(HWND hWnd, UINT message, WPARAM wParam, LP
                 pRenderer->HandleInput(wParam);
             }
             return 0;
+        case WM_SYSKEYDOWN:
+            // F10 is a system key. Handing it to DefWindowProc answers it with SC_KEYMENU and
+            // enters the menu-activation modal loop, which never returns to Renderer::Run, so
+            // rendering stops and the visualization looks paused. F10 is unbound: swallow it.
+            if (wParam == VK_F10) {
+                return 0;
+            }
+            return DefWindowProc(hWnd, message, wParam, lParam);
+        case WM_SYSCOMMAND:
+            // Same guard for bare ALT / any other menu activation: this app has no menu bar,
+            // so never enter that modal loop.
+            if ((wParam & 0xFFF0) == SC_KEYMENU) {
+                return 0;
+            }
+            return DefWindowProc(hWnd, message, wParam, lParam);
     }
     return DefWindowProc(hWnd, message, wParam, lParam);
 }
@@ -398,6 +413,12 @@ void Renderer::Render() {
     }
     
     RenderOSD();
+
+    // F12: copy the finished frame while the back buffer still holds it
+    if (m_screenshotRequested) {
+        m_screenshotRequested = false;
+        CopyScreenshotToClipboard();
+    }
 
     m_swapChain->Present(1, 0);
 }
@@ -706,6 +727,7 @@ void Renderer::RenderOSD() {
                   "F7/F8: Prev/Next Background\n"
                   "F9: Random Background\n"
                   "F11: Toggle Fullscreen\n"
+                  "F12: Screenshot to Clipboard\n"
                   "CTRL+D: Reset All Settings\n"
                   "1-5: Jump to Vis\n"
                   "Left/Right: Change Vis\n"
@@ -965,6 +987,9 @@ void Renderer::HandleInput(WPARAM key) {
         m_isFullscreen = !m_isFullscreen;
         m_swapChain->SetFullscreenState(m_isFullscreen, NULL);
         SaveStateToConfig();
+    } else if (key == VK_F12) {
+        // Grabbed at the end of Render, before Present, so the frame is complete
+        m_screenshotRequested = true;
     } else if (key == VK_F6) {
         // Toggle the background on/off, keeping the loaded image
         m_showBackground = !m_showBackground;
@@ -1276,4 +1301,118 @@ void Renderer::SaveSnapshot(const std::string& filename) {
     delete bitmap;
     stagingTexture->Release();
     backBuffer->Release();
+}
+
+// F12: copies the current frame to the clipboard as a CF_DIB bitmap
+void Renderer::CopyScreenshotToClipboard() {
+    // Get backbuffer texture
+    ID3D11Texture2D* backBuffer = nullptr;
+    HRESULT hr = m_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&backBuffer);
+    if (FAILED(hr)) {
+        std::cerr << "Failed to get backbuffer for clipboard screenshot" << std::endl;
+        return;
+    }
+
+    // Get backbuffer description
+    D3D11_TEXTURE2D_DESC backBufferDesc;
+    backBuffer->GetDesc(&backBufferDesc);
+
+    // Create staging texture for CPU readback
+    D3D11_TEXTURE2D_DESC stagingDesc = backBufferDesc;
+    stagingDesc.Usage = D3D11_USAGE_STAGING;
+    stagingDesc.BindFlags = 0;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    stagingDesc.MiscFlags = 0;
+
+    ID3D11Texture2D* stagingTexture = nullptr;
+    hr = m_device->CreateTexture2D(&stagingDesc, nullptr, &stagingTexture);
+    if (FAILED(hr)) {
+        std::cerr << "Failed to create staging texture for clipboard screenshot" << std::endl;
+        backBuffer->Release();
+        return;
+    }
+
+    // Copy backbuffer to staging texture
+    m_context->CopyResource(stagingTexture, backBuffer);
+
+    // Map the staging texture
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    hr = m_context->Map(stagingTexture, 0, D3D11_MAP_READ, 0, &mapped);
+    if (FAILED(hr)) {
+        std::cerr << "Failed to map staging texture for clipboard screenshot" << std::endl;
+        stagingTexture->Release();
+        backBuffer->Release();
+        return;
+    }
+
+    // Build a CF_DIB: BITMAPINFOHEADER then 32bpp BGRA pixels
+    const UINT width = backBufferDesc.Width;
+    const UINT height = backBufferDesc.Height;
+    const SIZE_T imageBytes = (SIZE_T)width * height * 4;
+
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPINFOHEADER) + imageBytes);
+    if (!hMem) {
+        std::cerr << "Failed to allocate clipboard image" << std::endl;
+        m_context->Unmap(stagingTexture, 0);
+        stagingTexture->Release();
+        backBuffer->Release();
+        return;
+    }
+
+    BITMAPINFOHEADER* header = (BITMAPINFOHEADER*)GlobalLock(hMem);
+    if (!header) {
+        std::cerr << "Failed to lock clipboard image" << std::endl;
+        GlobalFree(hMem);
+        m_context->Unmap(stagingTexture, 0);
+        stagingTexture->Release();
+        backBuffer->Release();
+        return;
+    }
+
+    header->biSize = sizeof(BITMAPINFOHEADER);
+    header->biWidth = (LONG)width;
+    header->biHeight = (LONG)height;  // Positive height = bottom-up rows, what CF_DIB consumers expect
+    header->biPlanes = 1;
+    header->biBitCount = 32;
+    header->biCompression = BI_RGB;
+    header->biSizeImage = (DWORD)imageBytes;
+    header->biXPelsPerMeter = 0;
+    header->biYPelsPerMeter = 0;
+    header->biClrUsed = 0;
+    header->biClrImportant = 0;
+
+    BYTE* dest = (BYTE*)header + sizeof(BITMAPINFOHEADER);
+    const BYTE* source = (const BYTE*)mapped.pData;
+    for (UINT y = 0; y < height; y++) {
+        const BYTE* src = source + (SIZE_T)(height - 1 - y) * mapped.RowPitch;
+        BYTE* dst = dest + (SIZE_T)y * width * 4;
+        // The backbuffer is RGBA and the DIB wants BGRA. Alpha is forced opaque to match the screen.
+        for (UINT x = 0; x < width; x++, src += 4, dst += 4) {
+            dst[0] = src[2];
+            dst[1] = src[1];
+            dst[2] = src[0];
+            dst[3] = 255;
+        }
+    }
+    GlobalUnlock(hMem);
+
+    // Unmap staging texture
+    m_context->Unmap(stagingTexture, 0);
+    stagingTexture->Release();
+    backBuffer->Release();
+
+    // Hand the bitmap to the clipboard. Once SetClipboardData succeeds Windows owns the memory.
+    if (!OpenClipboard(m_hwnd)) {
+        std::cerr << "Failed to open clipboard" << std::endl;
+        GlobalFree(hMem);
+        return;
+    }
+    EmptyClipboard();
+    if (SetClipboardData(CF_DIB, hMem)) {
+        std::cout << "Screenshot copied to clipboard (" << width << "x" << height << ")" << std::endl;
+    } else {
+        std::cerr << "Failed to set clipboard data" << std::endl;
+        GlobalFree(hMem);
+    }
+    CloseClipboard();
 }
