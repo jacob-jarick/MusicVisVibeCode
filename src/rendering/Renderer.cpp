@@ -801,6 +801,8 @@ void Renderer::RenderOSD() {
             const bool circleHasGradient = m_config.circleGradient >= 0 && m_config.circleGradient < m_gradients.GetCount();
             ss << "Gradient: " << (circleHasGradient ? m_gradients.GetGradients()[m_config.circleGradient].name : std::string("Rainbow")) << "\n";
             ss << "  G: Cycle Gradient\n";
+            ss << "Cycle: " << m_config.circleGradientCycle << "s\n";
+            ss << "  [/]: Adjust Cycle\n";
         } else if (m_currentVis == Visualization::OutRun) {
             ss << "SETTINGS:\n";
             ss << "Scroll Speed: " << (int)m_config.orSpeed << "%\n";

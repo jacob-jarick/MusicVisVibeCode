@@ -80,6 +80,7 @@ bool Config::Load() {
         else if (key == "circleZoomOut") circleZoomOut = (value == "1" || value == "true");
         else if (key == "circleFillMode") circleFillMode = (value == "1" || value == "true");
         else if (key == "circleGradient") circleGradient = std::stoi(value);
+        else if (key == "circleGradientCycle") circleGradientCycle = std::stof(value);
         else if (key == "orSpeed") orSpeed = std::stof(value);
         else if (key == "orDayMode") orDayMode = (value == "1" || value == "true");
         else if (key == "orLogPercent") orLogPercent = std::stoi(value);
@@ -167,7 +168,8 @@ bool Config::Save() {
     file << "circlePeakMode=" << circlePeakMode << "\n";
     file << "circleZoomOut=" << (circleZoomOut ? "1" : "0") << "\n";
     file << "circleFillMode=" << (circleFillMode ? "1" : "0") << "\n";
-    file << "circleGradient=" << circleGradient << "\n\n";
+    file << "circleGradient=" << circleGradient << "\n";
+    file << "circleGradientCycle=" << circleGradientCycle << "\n\n";
 
     file << "# OutRun Settings\n";
     file << "orSpeed=" << orSpeed << "\n";
@@ -214,6 +216,7 @@ void Config::Reset() {
     circleZoomOut = false;
     circleFillMode = false;
     circleGradient = -1;
+    circleGradientCycle = 5.0f;
 
     orSpeed = 100.0f;
     orDayMode = true;

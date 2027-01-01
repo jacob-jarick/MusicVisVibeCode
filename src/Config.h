@@ -44,6 +44,7 @@ public:
     bool circleZoomOut = false;        // false = zoom in, true = zoom out
     bool circleFillMode = false;       // false = line only, true = filled
     int circleGradient = -1;           // -1=Rainbow (default), 0..N-1 = index into gradients.json
+    float circleGradientCycle = 5.0f;  // Seconds for one full colour cycle (0.5-5.0)
 
     // OutRun settings
     float orSpeed = 100.0f;

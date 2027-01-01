@@ -21,9 +21,12 @@ public:
 private:
     enum class PeakMode { Inside, Outside, Both };
     
-    // Colour cycle pace: 0.5 hue degrees per frame, so a full rotation takes 720 frames
-    // (12 seconds at 60fps). Gradients use the same pace.
-    static constexpr float kColourCycleStep = 1.0f / 720.0f;
+    // Colour cycle time: seconds for one full pass through the colours (a full hue turn for
+    // Rainbow, or one lap of the gradient). '[' and ']' change it in 0.5 second steps.
+    static constexpr float kMinCycleSeconds = 0.5f;
+    static constexpr float kMaxCycleSeconds = 5.0f;
+    static constexpr float kCycleStepSeconds = 0.5f;
+    static constexpr float kDefaultCycleSeconds = 5.0f;
     
     float m_rotation = 0.0f;        // Current rotation angle in degrees
     float m_rotationSpeed = 0.1f;   // Rotation speed in degrees per frame (default 0.1, range -1.5 to 1.5)
@@ -34,6 +37,7 @@ private:
     bool m_zoomOut = false;         // false = zoom in (default), true = zoom out
     bool m_fillMode = false;        // false = line only (default), true = filled
     float m_colourPhase = 0.0f;     // Colour cycle position (0-1): rainbow hue or gradient position
+    float m_gradientCycle = kDefaultCycleSeconds;  // Seconds for one full colour cycle (0.5-5.0)
     int m_gradient = -1;            // -1 = Rainbow (default), 0..N-1 = index into gradients.json
     const GradientLibrary* m_gradients = nullptr;
     

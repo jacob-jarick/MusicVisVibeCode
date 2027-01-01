@@ -16,6 +16,7 @@ Circle will slowly rotate.
 - `-` / `=` : decrease/ increase zoom percentage. Min 0% (off), max 5%, increments of 0.05%, default 1%
 - `;` / `'` : decrease/ increase blur percentage. Min 0% (off), max 10%, increments of 0.05%, default 1%
 - `k` / `l` : decrease/ increase rotation amount in degrees per frame. Min -1.5, max 1.5, increments of 0.1, default 0.1 (0 degrees = stopped)
+- `[` / `]` : reduces / increase time between the colour cycle in steps of 0.2 seconds. Slowest 5 seconds per full cycle, fastest 0.2 seconds, default 5 seconds (saved in the config file)
 - `m` : cycle peaks between inside of circle, outside and both (default inside)
 - `z` : toggle zoom out / zoom in (default zoom in)
 - `p` : toggle "fill in line" and "line no fill" (default no fill)
@@ -35,6 +36,7 @@ info screen should show
 - rotation amount
 - fill on / off
 - colour source (Rainbow or the gradient name)
+- colour cycle time in seconds
 
 Use the spectrum bins 0-254, every second bin (128 samples), drawn smoothed (moving average, no sharp spikes, just do rolling average of 3). The 128 samples go once around the circle, then the same samples in reverse for a second lap on top of the circle, which gives the ABCCBA mirror.
 
@@ -54,5 +56,7 @@ Update will follow this pattern.
 The line is a single solid colour each time it is drawn (one coloured outline with a white core line), it just changes as it works through the gradient.
 
 - `g` cycles the colour source: Rainbow (default) then each gradient in gradients.json then back to Rainbow
-- Current pace (rainbow): the hue moves 0.5 degrees per frame, so a full 360 degree rotation of the colour takes 720 frames = 12 seconds at 60fps
-- Gradients from gradients.json use the same pace: a full rotation of the gradient also takes 720 frames = 12 seconds at 60fps
+- `[` / `]` change how long one full colour cycle takes: 0.5 to 5 seconds, in steps of 0.5 seconds. Default 5 seconds
+- Rainbow: one cycle is a full turn of the hue (360 degrees), so the colour goes all the way round and back to the start in one cycle
+- Gradients from gradients.json use the same cycle: one cycle is one lap of the gradient, from the first colour round to the last colour and back to the first
+- The cycle runs on real seconds, so it keeps the same speed at any frame rate

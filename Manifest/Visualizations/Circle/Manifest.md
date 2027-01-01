@@ -31,8 +31,9 @@ A circular spectrum visualization inspired by Milkdrop from Winamp. Features a r
 - The circle is one solid color each time it is drawn (a colored outline with a white core line); it just changes as the cycle works through the colors.
 - `G` cycles the colour source: `Rainbow` (default), then each gradient in `gradients.json` in file order, then back to `Rainbow`.
 - `Rainbow` is the built-in HSV cycle: hue 0-360, saturation 0.8, value 1.0.
-- Pace: the colour cycle advances `1/720` per frame (0.5 hue degrees per frame), so a full rotation takes 720 frames = 12 seconds at 60fps. Gradients from `gradients.json` use the same pace.
+- Pace: the cycle advances in real time, `phase += deltaTime / circleGradientCycle`, so one full pass through the colors (a full hue turn for `Rainbow`, one lap of a gradient) takes `circleGradientCycle` seconds. Default 5.0 (same 5 second cycle as LineFader's Solid Colour Cycle). Range 0.5-5.0 seconds in 0.5 second steps; values outside the range are clamped when loading.
 - Persisted as `circleGradient` (-1 = Rainbow, 0..N-1 = index into the gradients list). Default `-1`. An index that no longer exists after editing `gradients.json` falls back to `-1` when loading.
+- Persisted as `circleGradientCycle` (float, seconds per full cycle, 0.5-5.0, default 5.0).
 
 ## Audio Data
 - **Primary Source**: SpectrumNormalized[256] or SpectrumHighestSample[256]
@@ -55,6 +56,7 @@ Inherits all main controls from parent application
 | `z` | Toggle zoom direction (In / Out) | N/A | N/A | In |
 | `p` | Toggle fill mode (line / filled) | N/A | N/A | Line |
 | `g` | Cycle colour source (Rainbow, then gradients in `gradients.json`) | N/A | N/A | Rainbow |
+| `[` / `]` | Slow down / speed up the colour cycle time | 0.5-5.0 s | 0.5 s | 5.0 s |
 
 Note: 0 degrees = no rotation
 
@@ -68,6 +70,7 @@ When info screen is active (key `F2`), display:
 - Zoom direction: "In" or "Out"
 - Fill mode: "On" or "Off"
 - Colour source: `Rainbow` or the gradient name, as `Gradient: X`
+- Colour cycle time: `Cycle: X.XXs`
 
 ## Configuration Persistence
 All visualization-specific settings are saved to and loaded from the user config file as:
@@ -79,6 +82,7 @@ All visualization-specific settings are saved to and loaded from the user config
 - `circleZoomOut` (bool, default false = zoom in)
 - `circleFillMode` (bool, default false = line only)
 - `circleGradient` (int, -1 = Rainbow, 0..N-1 = index into the gradients list, default -1)
+- `circleGradientCycle` (float, seconds for one full colour cycle, 0.5-5.0, default 5.0)
 
 ## Technical Requirements
 

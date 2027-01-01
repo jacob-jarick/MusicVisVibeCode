@@ -173,9 +173,9 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     if (m_rotation >= 360.0f) m_rotation -= 360.0f;
     if (m_rotation < 0.0f) m_rotation += 360.0f;
     
-    // Step 4: Advance the colour cycle. Rainbow and gradients share the same pace:
-    // 0.5 hue degrees per frame, so a full rotation takes 720 frames (12 seconds at 60fps).
-    m_colourPhase += kColourCycleStep;
+    // Step 4: Advance the colour cycle in real time. One full pass through the colours
+    // (a full hue turn for Rainbow, one lap of the gradient) takes m_gradientCycle seconds.
+    m_colourPhase += deltaTime / m_gradientCycle;
     m_colourPhase -= floorf(m_colourPhase);
     
     // Convert HSV to RGB for current hue
@@ -502,6 +502,12 @@ void CircleVis::HandleInput(WPARAM key) {
             m_gradient++;
             if (m_gradient >= count) m_gradient = -1;
         }
+    } else if (key == VK_OEM_4) {  // '[' Key
+        // Slower cycle: a full pass through the colours takes longer (up to 5 seconds)
+        m_gradientCycle = std::min(kMaxCycleSeconds, m_gradientCycle + kCycleStepSeconds);
+    } else if (key == VK_OEM_6) {  // ']' Key
+        // Faster cycle: a full pass through the colours takes less time (down to 0.5 seconds)
+        m_gradientCycle = std::max(kMinCycleSeconds, m_gradientCycle - kCycleStepSeconds);
     }
 }
 
@@ -513,7 +519,8 @@ std::string CircleVis::GetHelpText() const {
            "M: Toggle Peaks Inside/Outside\n"
            "Z: Toggle Zoom In/Out\n"
            "P: Toggle Fill/Line Mode\n"
-           "G: Cycle Gradient";
+           "G: Cycle Gradient\n"
+           "[/]: Adjust Gradient Cycle";
 }
 
 void CircleVis::ResetToDefaults() {
@@ -527,6 +534,7 @@ void CircleVis::ResetToDefaults() {
     m_fillMode = false;
     m_colourPhase = 0.0f;
     m_gradient = -1;
+    m_gradientCycle = kDefaultCycleSeconds;
 }
 
 void CircleVis::SaveState(Config& config, int visIndex) {
@@ -538,6 +546,7 @@ void CircleVis::SaveState(Config& config, int visIndex) {
     config.circleZoomOut = m_zoomOut;
     config.circleFillMode = m_fillMode;
     config.circleGradient = m_gradient;
+    config.circleGradientCycle = m_gradientCycle;
 }
 
 void CircleVis::LoadState(Config& config, int visIndex) {
@@ -552,6 +561,8 @@ void CircleVis::LoadState(Config& config, int visIndex) {
     // The saved gradient can be gone after gradients.json was edited
     int count = m_gradients ? m_gradients->GetCount() : 0;
     if (m_gradient < 0 || m_gradient >= count) m_gradient = -1;
+    // Hand-edited configs may hold a cycle time outside the keyboard range
+    m_gradientCycle = std::clamp(config.circleGradientCycle, kMinCycleSeconds, kMaxCycleSeconds);
 }
 
 void CircleVis::SetGradientLibrary(const GradientLibrary* gradients) {
