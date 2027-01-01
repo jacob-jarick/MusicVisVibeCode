@@ -135,7 +135,7 @@ help menu should also show vis specific controls. put a blank line then Vis Cont
 
 ```
 Main:
-h - Help
+F1 - Help
 b - background
 
 
@@ -145,20 +145,22 @@ x - example binding
 
 (this is how it works now - the help overlay lists the global keys, then a blank line, `Current Vis (<name>):` and the vis keys)
 
-- h: shows all keyboard shortcuts as an overlay (closes info / disable menu; the clock hides itself while help is open)
-- i: info, current visualization name and index, current **Scale** Value, FPS (closes help / disable menu)
-- c: show clock (closes help / info / disable menu)
-- 1-5: go to visualization 1-5 immediately, only if that vis is enabled. keys 0 and 6-9 do nothing (there are only 5 vis)
+- 1-5: go to visualization 1-5 immediately, only if that vis is enabled. keys 0 and 6-9 do 
 - left arrow: previous enabled vis (wraps around; does nothing while the disable menu is open)
 - right arrow: next enabled vis (wraps back to start; does nothing while the disable menu is open)
-- r: select random vis, from the enabled ones (does nothing while the disable menu is open)
-- f: toggle fullescreen
-- b: change background randomly, but ensure we dont use the current one again. (dont go to black)
-- [: previous background (wrap dir listing)
-- ]: next backhround (wrap dir listing)
-- d: Bring up disable menu, shows list of current visualizations with number next to them. pressing its number toggles enabled/disabled. THis will remove the vis from the selection and rotation. press d again to close it
-- x: reset all settings to defaults
-- esc: quit
+- CTRL D: reset all settings to defaults
+- ESC: quit
+ 
+- F1: shows all keyboard shortcuts as an overlay (closes info / disable menu; the clock hides itself while help is open)
+- F2: info, current visualization name and index, current **Scale** Value, FPS (closes help / disable menu)
+- F3: select random vis, from the enabled ones (does nothing while the disable menu is open)
+- F5: show clock (closes help / info / disable menu)
+nothing (there are only 5 vis)
+- F7: previous background (wrap dir listing)
+- F8: next backhround (wrap dir listing)
+- F9: change background randomly, but ensure we dont use the current one again. (dont go to black)
+- F10: Bring up disable menu, shows list of current visualizations with number next to them. pressing its number toggles enabled/disabled. THis will remove the vis from the selection and rotation. press d again to close it
+- F11: toggle fullescreen
 
 n was removed - normalized values are always used (useNormalized only comes from the config file)
 
