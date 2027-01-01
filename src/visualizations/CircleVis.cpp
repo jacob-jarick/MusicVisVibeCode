@@ -1,5 +1,6 @@
 #include "CircleVis.h"
 #include "../Config.h"
+#include "../Gradients.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -172,9 +173,10 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     if (m_rotation >= 360.0f) m_rotation -= 360.0f;
     if (m_rotation < 0.0f) m_rotation += 360.0f;
     
-    // Step 4: Update hue for rainbow color cycling
-    m_hue += 0.5f;  // Cycle through hues slowly
-    if (m_hue >= 360.0f) m_hue -= 360.0f;
+    // Step 4: Advance the colour cycle. Rainbow and gradients share the same pace:
+    // 0.5 hue degrees per frame, so a full rotation takes 720 frames (12 seconds at 60fps).
+    m_colourPhase += kColourCycleStep;
+    m_colourPhase -= floorf(m_colourPhase);
     
     // Convert HSV to RGB for current hue
     auto HSVtoRGB = [](float h, float s, float v) -> XMFLOAT4 {
@@ -193,7 +195,11 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
         return XMFLOAT4{r + m, g + m, b + m, 1.0f};
     };
     
-    XMFLOAT4 circleColor = HSVtoRGB(m_hue, 0.8f, 1.0f);
+    // The circle is one solid colour per frame: the rainbow hue, or the gradient at the same phase
+    const bool useGradient = m_gradients && m_gradient >= 0 && m_gradient < m_gradients->GetCount();
+    XMFLOAT4 circleColor = useGradient
+        ? m_gradients->GetGradients()[m_gradient].Sample(m_colourPhase)
+        : HSVtoRGB(m_colourPhase * 360.0f, 0.8f, 1.0f);
     
     // Helper lambda to draw a line segment (like LineFader)
     auto DrawLineSegment = [&](float x1, float y1, float x2, float y2, XMFLOAT4 color) {
@@ -248,7 +254,8 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
         float angle2 = m_rotation + (i + 1) * angularStep * 2.0f;
         
         float amplitude1 = smoothedSpectrum[i * 2] * maxAmplitude;
-        float amplitude2 = smoothedSpectrum[(i + 1) * 2] * maxAmplitude;
+        // Guard the last segment: (i + 1) * 2 would read past the end of smoothedSpectrum
+        float amplitude2 = smoothedSpectrum[((i + 1 < numSamples) ? i + 1 : i) * 2] * maxAmplitude;
         
         float radius1, radius2;
         if (m_peakMode == PeakMode::Inside) {
@@ -487,6 +494,14 @@ void CircleVis::HandleInput(WPARAM key) {
         m_zoomOut = !m_zoomOut;
     } else if (key == 'P') {
         m_fillMode = !m_fillMode;
+    } else if (key == 'G') {
+        // Cycle colour source: Rainbow (-1) -> each gradient in gradients.json -> back to Rainbow
+        int count = m_gradients ? m_gradients->GetCount() : 0;
+        if (count > 0) {
+            if (m_gradient < -1) m_gradient = -1;
+            m_gradient++;
+            if (m_gradient >= count) m_gradient = -1;
+        }
     }
 }
 
@@ -497,7 +512,8 @@ std::string CircleVis::GetHelpText() const {
            "K/L: Adjust Rotation Speed\n"
            "M: Toggle Peaks Inside/Outside\n"
            "Z: Toggle Zoom In/Out\n"
-           "P: Toggle Fill/Line Mode";
+           "P: Toggle Fill/Line Mode\n"
+           "G: Cycle Gradient";
 }
 
 void CircleVis::ResetToDefaults() {
@@ -509,7 +525,8 @@ void CircleVis::ResetToDefaults() {
     m_peakMode = PeakMode::Inside;
     m_zoomOut = false;
     m_fillMode = false;
-    m_hue = 0.0f;
+    m_colourPhase = 0.0f;
+    m_gradient = -1;
 }
 
 void CircleVis::SaveState(Config& config, int visIndex) {
@@ -520,6 +537,7 @@ void CircleVis::SaveState(Config& config, int visIndex) {
     config.circlePeakMode = (int)m_peakMode;
     config.circleZoomOut = m_zoomOut;
     config.circleFillMode = m_fillMode;
+    config.circleGradient = m_gradient;
 }
 
 void CircleVis::LoadState(Config& config, int visIndex) {
@@ -530,4 +548,12 @@ void CircleVis::LoadState(Config& config, int visIndex) {
     m_peakMode = (PeakMode)config.circlePeakMode;
     m_zoomOut = config.circleZoomOut;
     m_fillMode = config.circleFillMode;
+    m_gradient = config.circleGradient;
+    // The saved gradient can be gone after gradients.json was edited
+    int count = m_gradients ? m_gradients->GetCount() : 0;
+    if (m_gradient < 0 || m_gradient >= count) m_gradient = -1;
+}
+
+void CircleVis::SetGradientLibrary(const GradientLibrary* gradients) {
+    m_gradients = gradients;
 }

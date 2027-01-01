@@ -16,9 +16,14 @@ public:
     void ResetToDefaults() override;
     void SaveState(class Config& config, int visIndex) override;
     void LoadState(class Config& config, int visIndex) override;
+    void SetGradientLibrary(const GradientLibrary* gradients) override;
 
 private:
     enum class PeakMode { Inside, Outside, Both };
+    
+    // Colour cycle pace: 0.5 hue degrees per frame, so a full rotation takes 720 frames
+    // (12 seconds at 60fps). Gradients use the same pace.
+    static constexpr float kColourCycleStep = 1.0f / 720.0f;
     
     float m_rotation = 0.0f;        // Current rotation angle in degrees
     float m_rotationSpeed = 0.1f;   // Rotation speed in degrees per frame (default 0.1, range -1.5 to 1.5)
@@ -28,7 +33,9 @@ private:
     PeakMode m_peakMode = PeakMode::Inside;  // Where peaks appear
     bool m_zoomOut = false;         // false = zoom in (default), true = zoom out
     bool m_fillMode = false;        // false = line only (default), true = filled
-    float m_hue = 0.0f;             // Current hue for rainbow color cycling (0-360)
+    float m_colourPhase = 0.0f;     // Colour cycle position (0-1): rainbow hue or gradient position
+    int m_gradient = -1;            // -1 = Rainbow (default), 0..N-1 = index into gradients.json
+    const GradientLibrary* m_gradients = nullptr;
     
     ID3D11Texture2D* m_historyTexture = nullptr;
     ID3D11ShaderResourceView* m_historySRV = nullptr;

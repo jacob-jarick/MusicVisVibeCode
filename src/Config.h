@@ -43,6 +43,7 @@ public:
     int circlePeakMode = 0;            // 0=Inside, 1=Outside, 2=Both
     bool circleZoomOut = false;        // false = zoom in, true = zoom out
     bool circleFillMode = false;       // false = line only, true = filled
+    int circleGradient = -1;           // -1=Rainbow (default), 0..N-1 = index into gradients.json
 
     // OutRun settings
     float orSpeed = 100.0f;

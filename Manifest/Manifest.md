@@ -59,7 +59,7 @@ See `Manifest/Visualizations/Spectrum/Manifest.md` for detailed specifications.
 
 #### Color Gradients
 
-A global `gradients.json` that any visualization can use, so colors can be tweaked without recompiling. LineFader is the first visualization to use it.
+A global `gradients.json` that any visualization can use, so colors can be tweaked without recompiling. LineFader and Circle use it (`G` cycles the gradient in both; LineFader keeps `Plain White` as its first entry, Circle keeps its built-in `Rainbow` cycle).
 
 - **Default**: `gradients.json` in the app directory (next to the exe). The build copies the repo root file there (POST_BUILD step in `CMakeLists.txt`, same as `Backgrounds`). Lookup order: exe directory, then the working directory.
 - **User copy**: `%USERPROFILE%\.musicvibecode\gradients.json`, next to `config.txt`. This is the file users edit - VS Code shows its color picker for the hex color codes.
