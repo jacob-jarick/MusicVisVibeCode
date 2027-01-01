@@ -8,12 +8,12 @@ Bass buckets will be on the outer edge and high frequency in the middle.
 
 # Controls
 
-- \- decrease scroll speed
-- = increase scroll speed
-- v toggle night / day
-- s cycle log scaling of the hills, none to max in 20% steps
-- up arrow / down arrow - raise / lower the camera
-- q / a - tilt the camera to look up / down, up to 20 degrees each way
+- `-` / `=` decrease / increase scroll speed
+- `v` toggle night / day
+- `s` cycle scaling of the hills, none to max in 20% steps
+- `up arrow` / `down arrow` - raise / lower the camera
+- `q` / `a` - tilt the camera to look up / down, up to 20 degrees each way
+- `z` TODO: change spectrum scaling: none, current (need to name), winamp inspired (need to name), agents suggestions
 
 # Scene
 
