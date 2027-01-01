@@ -51,6 +51,9 @@ Visualizations should consume the data structure provided by the Audio Engine.
 #### Visualization: Spectrum
 See `Manifest/Visualizations/Spectrum/Manifest.md` for detailed specifications.
 
+#### Visualization: LineRacer
+Side-scrolling physics buggy on loudness hills (`lineracer` / `lr`, number key 6). See `Manifest/Visualizations/LineRacer/Manifest.md`.
+
 #### Backgrounds
 - Select randomly 1 picture from `Backgrounds/` folder.
 - Image should be smoothly zoomed to fill screen (cover mode), no black bars.
@@ -96,7 +99,7 @@ Bindings as implemented in `Renderer::HandleInput` and shown in the in-game menu
 - `CTRL+D`: Reset all settings to defaults (main config and every visualization). Closes Help, Info, the Disable menu and turns the Clock off.
 - `Left Arrow`: Previous enabled visualization (wraps around).
 - `Right Arrow`: Next enabled visualization (wraps around).
-- `1`-`5`: Jump to visualization 1-5, only if it is enabled. With the Disable menu open, the same key toggles that visualization. Keys `0` and `6`-`9` have no binding (only 5 visualizations exist).
+- `1`-`6`: Jump to visualization 1-6, only if it is enabled. With the Disable menu open, the same key toggles that visualization. Keys `0` and `7`-`9` have no binding (only 6 visualizations exist).
 - `ESC`: Quit application.
 
 `F10` has no binding and must do nothing: `Renderer::WindowProc` swallows `WM_SYSKEYDOWN` for `VK_F10` and any `WM_SYSCOMMAND` with `SC_KEYMENU`, because leaving them to `DefWindowProc` enters Windows' menu-activation modal loop - the loop stops returning to `Renderer::Run`, so the frame stops updating and the visualization looks paused until F10/ESC is pressed again. `CTRL+D` is the only chord: it needs `GetKeyState(VK_CONTROL)` to be down and is the only destructive action, so it is kept off a bare F-key.

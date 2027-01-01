@@ -43,16 +43,19 @@ int main(int argc, char* argv[]) {
                 } else if (visName == "outrun" || visName == "or" || visName == "4") {
                     startVis = 4;
                     std::cout << "Starting with OutRun visualization" << std::endl;
+                } else if (visName == "lineracer" || visName == "lr" || visName == "5") {
+                    startVis = 5;
+                    std::cout << "Starting with LineRacer visualization" << std::endl;
                 } else {
                     std::cout << "Unknown visualization: " << visName << std::endl;
-                    std::cout << "Available: spectrum (0), linefader/lf (1), spectrum2/s2 (2), circle (3), outrun/or (4)" << std::endl;
+                    std::cout << "Available: spectrum (0), linefader/lf (1), spectrum2/s2 (2), circle (3), outrun/or (4), lineracer/lr (5)" << std::endl;
                 }
                 i++; // Skip next arg
             }
         } else if (arg == "--help" || arg == "-h") {
             std::cout << "Usage: MusicVisVibeCode [options]" << std::endl;
             std::cout << "  --vis, -v <name>      Start with specific visualization" << std::endl;
-            std::cout << "                        Options: spectrum (0), linefader/lf (1), spectrum2/s2 (2), circle (3), outrun/or (4)" << std::endl;
+            std::cout << "                        Options: spectrum (0), linefader/lf (1), spectrum2/s2 (2), circle (3), outrun/or (4), lineracer/lr (5)" << std::endl;
             std::cout << "  --timeout, -t <sec>   Exit after N seconds (for testing)" << std::endl;
             std::cout << "  --snapshot, -s <sec>  Take screenshot after N seconds (saved to snapshot.png)" << std::endl;
             std::cout << "\nControls:" << std::endl;
@@ -67,7 +70,7 @@ int main(int argc, char* argv[]) {
             std::cout << "  F11: Toggle Fullscreen" << std::endl;
             std::cout << "  F12: Screenshot to Clipboard" << std::endl;
             std::cout << "  CTRL+D: Reset All Settings" << std::endl;
-            std::cout << "  1-5: Jump to Vis" << std::endl;
+            std::cout << "  1-6: Jump to Vis" << std::endl;
             std::cout << "  Left/Right: Switch visualization" << std::endl;
             std::cout << "  ESC: Quit" << std::endl;
             return 0;

@@ -17,8 +17,8 @@ public:
     std::wstring currentBgPath;
     
     // Visualization states
-    static constexpr int VIS_COUNT = 5;
-    int currentVis = 0;  // 0=Spectrum, 1=LineFader, 2=Spectrum2, 3=Circle, 4=OutRun
+    static constexpr int VIS_COUNT = 6;
+    int currentVis = 0;  // 0=Spectrum, 1=LineFader, 2=Spectrum2, 3=Circle, 4=OutRun, 5=LineRacer
     std::vector<bool> visEnabled;  // Track which visualizations are enabled
     
     // Spectrum settings
@@ -53,6 +53,9 @@ public:
     float orCamHeight = 1.5f;
     int orCamTilt = 0;
     int orSpectrumBalance = 1;  // 0=None, 1=Tilt (default), 2=Perceived Loudness
+
+    // LineRacer settings
+    float lrSpeed = 100.0f;
     
     // Config management
     bool Load();

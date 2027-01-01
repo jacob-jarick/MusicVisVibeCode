@@ -4,6 +4,7 @@
 #include "../visualizations/Spectrum2Vis.h"
 #include "../visualizations/CircleVis.h"
 #include "../visualizations/OutRunVis.h"
+#include "../visualizations/LineRacerVis.h"
 #include <vector>
 #include <algorithm>
 #include <string>
@@ -250,6 +251,7 @@ bool Renderer::Initialize(HINSTANCE hInstance, int width, int height, int startV
     m_visualizations[2] = std::make_unique<Spectrum2Vis>();
     m_visualizations[3] = std::make_unique<CircleVis>();
     m_visualizations[4] = std::make_unique<OutRunVis>();
+    m_visualizations[5] = std::make_unique<LineRacerVis>();
 
     // Load the shared color gradients (validates gradients.json and repairs the user copy)
     m_gradients.Load();
@@ -348,7 +350,8 @@ void Renderer::Render() {
     m_context->PSSetSamplers(0, 1, &m_samplerState);
 
     // Draw Background
-    if (m_showBackground && m_backgroundSRV && (m_currentVis == Visualization::Spectrum || m_currentVis == Visualization::LineFader || m_currentVis == Visualization::Spectrum2 || m_currentVis == Visualization::Circle)) {
+    const bool drawBackground = m_showBackground && m_backgroundSRV && m_currentVis != Visualization::OutRun;
+    if (drawBackground) {
         float screenAR = (float)m_width / (float)m_height;
         float imageAR = m_bgAspectRatio;
         
@@ -411,6 +414,7 @@ void Renderer::Render() {
     AudioData audioData = m_audioEngine.GetData();
     int visIndex = (int)m_currentVis;
     if (visIndex >= 0 && visIndex < Config::VIS_COUNT && m_visualizations[visIndex]) {
+        m_visualizations[visIndex]->SetBackgroundVisible(drawBackground);
         m_visualizations[visIndex]->Update(deltaTime, audioData, m_useNormalized,
                                           m_vertexBuffer, m_inputLayout,
                                           m_vertexShader, m_pixelShader);
@@ -733,7 +737,7 @@ void Renderer::RenderOSD() {
                   "F11: Toggle Fullscreen\n"
                   "F12: Screenshot to Clipboard\n"
                   "CTRL+D: Reset All Settings\n"
-                  "1-5: Jump to Vis\n"
+                  "1-6: Jump to Vis\n"
                   "Left/Right: Change Vis\n"
                   "ESC: Quit";
 
@@ -820,6 +824,12 @@ void Renderer::RenderOSD() {
             if (balance < 0 || balance > 2) balance = 1;
             ss << "Balance: " << balanceModes[balance] << "\n";
             ss << "  Z: Cycle Balance\n";
+        } else if (m_currentVis == Visualization::LineRacer) {
+            ss << "SETTINGS:\n";
+            ss << "Scroll Speed: " << (int)m_config.lrSpeed << "%\n";
+            ss << "  -/=: Adjust Speed\n";
+            ss << "  R: Sky Respawn\n";
+            ss << "  Space: Jump\n";
         }
         osdText = ss.str();
     }
@@ -1090,6 +1100,7 @@ std::string Renderer::GetVisualizationName(int vis) {
         case 2: return "Spectrum2";
         case 3: return "Circle";
         case 4: return "OutRun";
+        case 5: return "LineRacer";
         default: return "Unknown";
     }
 }

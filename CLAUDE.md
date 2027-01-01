@@ -54,6 +54,7 @@ Test builds using CLI arguments to verify the executable doesn't crash:
 ./MusicVisVibeCode.exe --vis spectrum2 --timeout 5
 ./MusicVisVibeCode.exe --vis circle --timeout 5
 ./MusicVisVibeCode.exe --vis outrun --timeout 5
+./MusicVisVibeCode.exe --vis lineracer --timeout 5
 
 # Get help
 ./MusicVisVibeCode.exe --help
@@ -152,7 +153,7 @@ Global (defined in `Manifest/Manifest.md`):
 - `F12` - Screenshot of the current frame copied to the clipboard
 - `CTRL+D` - Reset all settings to defaults
 - `Left` / `Right` - Previous/next enabled visualization
-- `1-5` - Select visualization 1-5 (only if enabled)
+- `1-6` - Select visualization 1-6 (only if enabled)
 - `ESC` - Quit
 
 `F10` is unbound and swallowed (`WM_SYSKEYDOWN`/`VK_F10` and `WM_SYSCOMMAND`/`SC_KEYMENU` are dropped in `Renderer::WindowProc`) so it never reaches `DefWindowProc`: Windows' menu-activation modal loop blocks the render loop and makes the vis look paused. Main controls are all F-keys plus a single `CTRL+D` chord, so they never collide with the letter/punctuation visualization keys.

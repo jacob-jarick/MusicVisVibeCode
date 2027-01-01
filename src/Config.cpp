@@ -87,6 +87,7 @@ bool Config::Load() {
         else if (key == "orCamHeight") orCamHeight = std::stof(value);
         else if (key == "orCamTilt") orCamTilt = std::stoi(value);
         else if (key == "orSpectrumBalance") orSpectrumBalance = std::stoi(value);
+        else if (key == "lrSpeed") lrSpeed = std::stof(value);
         else if (key == "visEnabled") {
             // Parse comma-separated list of 0/1
             visEnabled.clear();
@@ -101,7 +102,7 @@ bool Config::Load() {
     // Configs written while CyberValley2 (index 1) existed need their indices shifted
     if (hasCyberValley) {
         if (visEnabled.size() > 1) visEnabled.erase(visEnabled.begin() + 1);
-        if (currentVis == 1) currentVis = VIS_COUNT - 1;  // OutRun replaces it
+        if (currentVis == 1) currentVis = 4;  // OutRun replaces it
         else if (currentVis > 1) currentVis--;
     }
     // Older configs list fewer visualizations
@@ -177,7 +178,10 @@ bool Config::Save() {
     file << "orLogPercent=" << orLogPercent << "\n";
     file << "orCamHeight=" << orCamHeight << "\n";
     file << "orCamTilt=" << orCamTilt << "\n";
-    file << "orSpectrumBalance=" << orSpectrumBalance << "\n";
+    file << "orSpectrumBalance=" << orSpectrumBalance << "\n\n";
+
+    file << "# LineRacer Settings\n";
+    file << "lrSpeed=" << lrSpeed << "\n";
 
     file.close();
     isDirty = false;
@@ -224,6 +228,8 @@ void Config::Reset() {
     orCamHeight = 1.5f;
     orCamTilt = 0;
     orSpectrumBalance = 1;
+
+    lrSpeed = 100.0f;
     
     isDirty = true;
     std::cout << "Config reset to defaults" << std::endl;

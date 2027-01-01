@@ -45,6 +45,9 @@ public:
     // Optional: the shared colour gradients from gradients.json. Visualizations that use them override this.
     virtual void SetGradientLibrary(const GradientLibrary* gradients) { (void)gradients; }
 
+    // Optional: whether the shared background image is drawn behind this frame
+    virtual void SetBackgroundVisible(bool visible) { (void)visible; }
+
 protected:
     ID3D11Device* m_device = nullptr;
     ID3D11DeviceContext* m_context = nullptr;
