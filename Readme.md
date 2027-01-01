@@ -4,7 +4,7 @@ I do actual development but I wanted to have some purely vibe coded projects for
 
 Please see folder Manifest for actual markdown files used to guide agents.
 
-**Readme.md** will always be human facing docs, notes, overviews.
+**Readme.md** will always be human facing docs, notes, overviews. readme should be simple plain english always.
 
 **Manifest.md** are plain english specs and tech details.
 

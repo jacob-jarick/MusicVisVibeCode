@@ -13,13 +13,14 @@ Circle will slowly rotate
 # controls
 
 - ,/.: decrease/ increasse fade percentage. Max fade 5% min fade 0% (off) increments of 0.05%, default 1%
-- -/=: decrease/ increase zoomout percentage, Max 5%, min 0% (off) increments of 0.05%, default 1%
-- ;/': decrease/ increase blur percentage, Max 10%, min 0% (off) increments of 0.05%, default 1%
-- k/l: change rotation degrees amount, Min -1.5 degrees, max 1.5 degrees, (0 degrees = stop rotation), increments 0.1 degrees, default 0.1 degrees.
-- m: cycle peaks between inside of circle and outside and both
-- z: toggle zoom out / zoom in (default zoom in)
-- p: toggle "fill in line" and "line no fill" (default no fill)
-
+- `-` / `=`: decrease/ increase zoomout percentage, Max 5%, min 0% (off) increments of 0.05%, default 1%
+- `;` / `'`: decrease/ increase blur percentage, Max 10%, min 0% (off) increments of 0.05%, default 1%
+- `k` / `l`: change rotation degrees amount, Min -1.5 degrees, max 1.5 degrees, (0 degrees = stop rotation), increments 0.1 degrees, default 0.1 degrees.
+- `m`: cycle peaks between inside of circle and outside and both
+- `z`: toggle zoom out / zoom in (default zoom in)
+- `p`: toggle "fill in line" and "line no fill" (default no fill)
+- `g` : select gradient (start with current rainbow cycle then go through gradients in gradients.json)
+- 
 # Design
 
 Supports Backgound
@@ -43,4 +44,6 @@ Update will follow this pattern.
 - change circle colour slightly (cycle through rainbow spectrum)
 - draw new circle (rotation advanced from previous position if rotation is not 0) .
 
-Note: rotate circle not texture.
+gradients, document current pace (update this section here) and use same for gradients from gradients.json
+
+note: line is a single solid colour each time its drawn, it just changes as it works through the gradient
