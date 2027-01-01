@@ -78,6 +78,14 @@ private:
     std::string m_clockText;  // What the texture currently shows
     int m_clockWidth = 0;
     int m_clockHeight = 0;
+
+    // Help/Info overlays (clock look at 75% of the clock font)
+    ID3D11Texture2D* m_glowTexture = nullptr;
+    ID3D11ShaderResourceView* m_glowSRV = nullptr;
+    std::string m_glowText;  // What the texture currently shows
+    int m_glowWidth = 0;
+    int m_glowHeight = 0;
+    float m_glowTimer = 1.0f;  // Rate limit for the live Info values
     
     ID3D11SamplerState* m_samplerState = nullptr;
     ID3D11BlendState* m_blendState = nullptr;
@@ -100,7 +108,10 @@ private:
     void RenderOSD();
     void RenderClock();
     void UpdateTextTexture(const std::string& text, bool rightAlign = false);
-    void UpdateClockTexture(const std::string& text);
+    void UpdateGlowTexture(const std::string& text, float fontScale, bool rightAlign,
+                           ID3D11Texture2D*& texture, ID3D11ShaderResourceView*& srv,
+                           int& outWidth, int& outHeight, std::string& cachedText);
+    void DrawGlowQuad(ID3D11ShaderResourceView* srv, int width, int height);
     void CreateTextResources();
     void SaveSnapshot(const std::string& filename);
     

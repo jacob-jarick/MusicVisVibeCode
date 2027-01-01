@@ -42,7 +42,7 @@ Sample window per ridge line is `25 / speed` seconds: 0.5s at 50%, 0.25s at 100%
 - Tilt is a real rotation: the horizon, sky, sun / moon and stars move with it.
 - The newest ridge stays at the bottom of the screen at any height or tilt.
 - A higher camera draws further, so the terrain still reaches towards the horizon.
-- Height and tilt are saved (`orCamHeight`, `orCamTilt`). `X` is the global reset-all-settings key: it resets everything, not just the camera.
+- Height and tilt are saved (`orCamHeight`, `orCamTilt`). `CTRL+D` is the global reset-all-settings key: it resets everything, not just the camera.
 
 ## Height scaling
 1. Audio engine: square root of FFT magnitude, then auto gain (loudest bin = 1.0).

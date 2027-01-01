@@ -140,18 +140,21 @@ The `Manifest/` directory contains specification files used to guide AI agents:
 ## Key Controls
 
 Global (defined in `Manifest/Manifest.md`):
-- `H` - Toggle help overlay
-- `I` - Toggle info overlay (vis name, FPS, scale, playing + vis settings)
-- `C` - Toggle clock
-- `D` - Toggle disable menu (number keys toggle a vis on/off, `D` closes)
-- `X` - Reset all settings to defaults
-- `F` - Toggle fullscreen
-- `R` - Random enabled visualization
-- `B` - Random background (from `Backgrounds/`)
-- `[` / `]` - Previous/next background
+- `F1` - Toggle help overlay
+- `F2` - Toggle info overlay (vis name, FPS, scale, playing + vis settings)
+- `F3` - Toggle clock
+- `F4` - Toggle disable menu (number keys toggle a vis on/off, `F4` closes)
+- `F5` - Random enabled visualization
+- `F6` - Toggle background on/off
+- `F7` / `F8` - Previous/next background
+- `F9` - Random background (from `Backgrounds/`)
+- `F11` - Toggle fullscreen
+- `CTRL+D` - Reset all settings to defaults
 - `Left` / `Right` - Previous/next enabled visualization
 - `1-5` - Select visualization 1-5 (only if enabled)
 - `ESC` - Quit
+
+`F10` and `F12` are unbound. Main controls are all F-keys plus a single `CTRL+D` chord, so they never collide with the letter/punctuation visualization keys.
 
 Each visualization can define additional controls shown in help overlay.
 

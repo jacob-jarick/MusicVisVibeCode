@@ -49,7 +49,7 @@ Inherits all main controls from parent application
 Note: 0 degrees = no rotation
 
 ## Info Screen Display
-When info screen is active (key `i`), display:
+When info screen is active (key `F2`), display:
 - Peaks mode: "Inside", "Outside" or "Both"
 - Fade percentage: "Fade: X.XX%"
 - Zoom percentage: "Zoom: X.XX%"

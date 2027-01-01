@@ -136,7 +136,19 @@ help menu should also show vis specific controls. put a blank line then Vis Cont
 ```
 Main:
 F1 - Help
-b - background
+F2 - Info
+F3 - Clock
+F4 - Disable Menu
+F5 - Random Vis
+F6 - Toggle Background
+F7 - Previous Background
+F8 - Next Background
+F9 - Random Background
+F11 - Toggle Fullscreen
+CTRL D - Reset All Settings
+1-5 - Jump to Vis
+Left/Right - Previous/Next Vis
+ESC - Quit
 
 
 Current Vis:
@@ -145,7 +157,7 @@ x - example binding
 
 (this is how it works now - the help overlay lists the global keys, then a blank line, `Current Vis (<name>):` and the vis keys)
 
-- 1-5: go to visualization 1-5 immediately, only if that vis is enabled. keys 0 and 6-9 do 
+- 1-5: go to visualization 1-5 immediately, only if that vis is enabled. keys 0 and 6-9 do nothing (there are only 5 vis)
 - left arrow: previous enabled vis (wraps around; does nothing while the disable menu is open)
 - right arrow: next enabled vis (wraps back to start; does nothing while the disable menu is open)
 - CTRL D: reset all settings to defaults
@@ -153,13 +165,13 @@ x - example binding
  
 - F1: shows all keyboard shortcuts as an overlay (closes info / disable menu; the clock hides itself while help is open)
 - F2: info, current visualization name and index, current **Scale** Value, FPS (closes help / disable menu)
-- F3: select random vis, from the enabled ones (does nothing while the disable menu is open)
-- F5: show clock (closes help / info / disable menu)
-nothing (there are only 5 vis)
+- F3: show clock (closes help / info / disable menu)
+- F4: Bring up disable menu, shows list of current visualizations with number next to them. pressing its number toggles enabled/disabled. THis will remove the vis from the selection and rotation. press F4 again to close it
+- F5: select random vis, from the enabled ones (does nothing while the disable menu is open)
+- F6: toggle the background on / off
 - F7: previous background (wrap dir listing)
 - F8: next backhround (wrap dir listing)
 - F9: change background randomly, but ensure we dont use the current one again. (dont go to black)
-- F10: Bring up disable menu, shows list of current visualizations with number next to them. pressing its number toggles enabled/disabled. THis will remove the vis from the selection and rotation. press d again to close it
 - F11: toggle fullescreen
 
 n was removed - normalized values are always used (useNormalized only comes from the config file)
@@ -178,7 +190,13 @@ starts with first available
 
 # OSD Notes
 
-OSD display should be placed top right. Put slightly tinted transparent box behind fonts so easier to read.
+OSD display should be placed top right.
+
+## Help and Info overlays
+
+the help and info overlays use the same styling as the clock (no box, white text at 70% opacity with the blurred black halo) but with a smaller font - about 75% of the clock font size. if the text would be taller than the screen the font shrinks further.
+
+the disable menu keeps the slightly tinted transparent box behind the fonts so its list stays easy to read.
 
 ## Clock
 

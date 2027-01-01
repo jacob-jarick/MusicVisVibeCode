@@ -56,7 +56,17 @@ int main(int argc, char* argv[]) {
             std::cout << "  --timeout, -t <sec>   Exit after N seconds (for testing)" << std::endl;
             std::cout << "  --snapshot, -s <sec>  Take screenshot after N seconds (saved to snapshot.png)" << std::endl;
             std::cout << "\nControls:" << std::endl;
-            std::cout << "  H: Toggle Help" << std::endl;
+            std::cout << "  F1: Toggle Help" << std::endl;
+            std::cout << "  F2: Toggle Info" << std::endl;
+            std::cout << "  F3: Toggle Clock" << std::endl;
+            std::cout << "  F4: Disable Menu" << std::endl;
+            std::cout << "  F5: Random Vis" << std::endl;
+            std::cout << "  F6: Toggle Background" << std::endl;
+            std::cout << "  F7/F8: Previous/Next Background" << std::endl;
+            std::cout << "  F9: Random Background" << std::endl;
+            std::cout << "  F11: Toggle Fullscreen" << std::endl;
+            std::cout << "  CTRL+D: Reset All Settings" << std::endl;
+            std::cout << "  1-5: Jump to Vis" << std::endl;
             std::cout << "  Left/Right: Switch visualization" << std::endl;
             std::cout << "  ESC: Quit" << std::endl;
             return 0;

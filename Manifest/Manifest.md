@@ -61,29 +61,36 @@ See `Manifest/Visualizations/Spectrum/Manifest.md` for detailed specifications.
 
 Bindings as implemented in `Renderer::HandleInput` and shown in the in-game menus:
 
-- `H`: Toggle Help overlay. Opening it closes Info and the Disable menu (the clock hides itself while Help is open).
-- `I`: Toggle Info overlay. Opening it closes Help and the Disable menu.
-- `C`: Toggle Clock. Turning it on closes Help, Info and the Disable menu.
-- `D`: Toggle the Disable menu. It lists every visualization as `N: Name [ENABLED|DISABLED]`; number keys toggle enabled/disabled; `D` again closes it. While it is open, Left/Right/R do nothing and the clock is hidden.
-- `X`: Reset all settings to defaults (main config and every visualization).
-- `F`: Toggle Fullscreen.
-- `R`: Select a random enabled visualization (does nothing while the Disable menu is open).
-- `B`: Load a random background (always a new one; never toggles the background off).
-- `[`: Previous Background (wraps around).
-- `]`: Next Background (wraps around).
+- `F1`: Toggle Help overlay. Opening it closes Info and the Disable menu (the clock hides itself while Help is open).
+- `F2`: Toggle Info overlay. Opening it closes Help and the Disable menu.
+- `F3`: Toggle Clock. Turning it on closes Help, Info and the Disable menu.
+- `F4`: Toggle the Disable menu. It lists every visualization as `N: Name [ENABLED|DISABLED]`; number keys toggle enabled/disabled; `F4` again closes it. While it is open, Left/Right/F5 do nothing and the clock is hidden.
+- `F5`: Select a random enabled visualization (does nothing while the Disable menu is open).
+- `F6`: Toggle the Background on/off (never changes which image is loaded).
+- `F7`: Previous Background (wraps around; turns the Background on).
+- `F8`: Next Background (wraps around; turns the Background on).
+- `F9`: Load a random background (always a new one; turns the Background on).
+- `F11`: Toggle Fullscreen.
+- `CTRL+D`: Reset all settings to defaults (main config and every visualization). Closes Help, Info, the Disable menu and turns the Clock off.
 - `Left Arrow`: Previous enabled visualization (wraps around).
 - `Right Arrow`: Next enabled visualization (wraps around).
 - `1`-`5`: Jump to visualization 1-5, only if it is enabled. With the Disable menu open, the same key toggles that visualization. Keys `0` and `6`-`9` have no binding (only 5 visualizations exist).
 - `ESC`: Quit application.
 
+`F10` and `F12` have no binding (F10 is Windows' menu-bar activation key, F12 Windows' debugger break key). `CTRL+D` is the only chord: it needs `GetKeyState(VK_CONTROL)` to be down and is the only destructive action, so it is kept off a bare F-key.
+
 There is no `N` key: normalized vs raw is not toggleable, `useNormalized` is read from the config file only.
 
 ## OSD (On-Screen Display)
 - **Position**: Top Right.
-- **Style**: Slightly tinted transparent box behind text for readability.
 - **Help Menu**: Displays the global keyboard shortcuts, then a blank line and `Current Vis (<Name>):` followed by the visualization's keys from `BaseVisualization::GetHelpText()`.
-- **Text fitting**: overlays that would be taller than the 1024px texture shrink the font instead of clipping (48px by default, down to 16px).
 - **Info Overlay**: Displays the current visualization name, FPS, Audio Scale and Playing state, then the current visualization's settings and keys.
+- **Help/Info Style**: The clock's look - bold Consolas, white text at 70% opacity with the soft blurred black halo, no background box. Drawn at 1:1 screen pixels, flush with the top right corner, through the clock's alpha shader.
+  - **Font**: 75% of the clock font, i.e. 3/4 of 1/16 of screen height (about 1/21.3).
+  - **Alignment**: The text block hangs from the top right corner but its lines are left aligned, so the key column lines up.
+  - **Text fitting**: if the text would be taller or wider than the screen the font shrinks instead of clipping (down to 10px).
+  - **Refresh**: the text texture is rebuilt when the text changes, rate limited to 10 Hz so the live Info values don't re-render every frame.
+- **Disable menu**: still uses the tinted transparent box behind the text (48px Comic Sans MS, shrinking to fit the 1024px texture, floor 16px).
 - **Clock**: Digital style clock.
   - **Font**: Large (1/16 of screen height), bold Consolas.
   - **Text**: White at 70% opacity, so the visualization shows through the characters.
@@ -95,7 +102,7 @@ There is no `N` key: normalized vs raw is not toggleable, `useNormalized` is rea
     DD/MM/YYYY
     Day Of Week
     ```
-  - **Note**: Clock has its own texture and shader, not shared with Info and Help OSD.
+  - **Note**: the clock and the Help/Info overlays share the same glow texture routine and the real-alpha shader, but each keeps its own texture (the clock's rebuilds when the seconds change, the Help/Info one when its text changes).
 - **Behavior**: Help, Info, and Clock are mutually exclusive. The clock is hidden while Help, Info or the disable menu is open and returns when they close.
 
 ## Startup Behavior

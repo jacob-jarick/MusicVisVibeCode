@@ -27,4 +27,4 @@ Simple 16-bar horizontal spectrum analyzer with decaying peaks.
 - `-`: Decrease peak decay speed (step 0.5, floor 0.1 segments/second)
 - `=`: Increase peak decay speed (step 0.5, ceiling 20 segments/second)
 - Decay rate is persisted as `spectrumDecayRate` (default 5 segments/second).
-- `B` is the global random-background key, not a Spectrum key.
+- `F9` is the global random-background key, not a Spectrum key.

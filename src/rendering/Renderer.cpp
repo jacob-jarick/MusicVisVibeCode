@@ -89,6 +89,8 @@ Renderer::~Renderer() {
     if (m_textTexture) m_textTexture->Release();
     if (m_clockSRV) m_clockSRV->Release();
     if (m_clockTexture) m_clockTexture->Release();
+    if (m_glowSRV) m_glowSRV->Release();
+    if (m_glowTexture) m_glowTexture->Release();
     if (m_clockShader) m_clockShader->Release();
     if (m_samplerState) m_samplerState->Release();
     if (m_blendState) m_blendState->Release();
@@ -318,6 +320,7 @@ void Renderer::Render() {
     float deltaTime = (float)(currentTime.QuadPart - m_lastTime.QuadPart) / m_frequency.QuadPart;
     m_lastTime = currentTime;
     m_runningTime += deltaTime;
+    m_glowTimer += deltaTime;
     float clearColor[] = { 0.0f, 0.0f, 0.0f, 1.0f };
     m_context->ClearRenderTargetView(m_renderTargetView, clearColor);
 
@@ -423,6 +426,10 @@ namespace {
     constexpr float CLOCK_HALO_OPACITY = 0.75f;
     constexpr float CLOCK_HALO_SPREAD = 2.5f;         // Strengthens the blur around thin strokes
 
+    // Help and Info overlays use the clock look at 75% of the clock font
+    constexpr float OSD_FONT_SCALE = CLOCK_FONT_SCALE * 0.75f;
+    constexpr float OSD_REBUILD_INTERVAL = 0.1f;      // Rate limit for the live Info values
+
     // Box blurs each row and writes the result transposed, so two calls blur both directions
     std::vector<float> BlurAndTranspose(const std::vector<float>& source, int width, int height, int radius) {
         std::vector<float> result(source.size());
@@ -441,23 +448,42 @@ namespace {
 }
 
 // Renders the text and its halo into a texture that matches screen pixels one to one
-void Renderer::UpdateClockTexture(const std::string& text) {
+void Renderer::UpdateGlowTexture(const std::string& text, float fontScale, bool rightAlign,
+                                 ID3D11Texture2D*& texture, ID3D11ShaderResourceView*& srv,
+                                 int& outWidth, int& outHeight, std::string& cachedText) {
     std::wstring wide(text.begin(), text.end());
-    float fontSize = m_height * CLOCK_FONT_SCALE;
-    int radius = std::max(1, (int)(fontSize / 9.0f));
-    int padding = radius * 3 + 2;  // Room for the halo to fade out
+
+    Gdiplus::StringFormat format;
+    format.SetAlignment(rightAlign ? Gdiplus::StringAlignmentFar : Gdiplus::StringAlignmentNear);
+
+    // Measure, shrinking the font until the overlay fits on screen
+    float fontSize = m_height * fontScale;
+    int radius = 1;
+    int padding = 2;
+    int textWidth = 0;
+    int textHeight = 0;
+    for (int attempt = 0; attempt < 8; attempt++) {
+        radius = std::max(1, (int)(fontSize / 9.0f));
+        padding = radius * 3 + 2;  // Room for the halo to fade out
+
+        Gdiplus::Font probeFont(L"Consolas", fontSize, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+        Gdiplus::Bitmap probe(1, 1, PixelFormat32bppARGB);
+        Gdiplus::Graphics measure(&probe);
+        Gdiplus::RectF bounds;
+        measure.MeasureString(wide.c_str(), -1, &probeFont, Gdiplus::PointF(0.0f, 0.0f), &format, &bounds);
+
+        textWidth = (int)ceilf(bounds.Width);
+        textHeight = (int)ceilf(bounds.Height);
+        bool fits = textHeight + padding * 2 <= m_height && textWidth + padding * 2 <= m_width;
+        if (fits || fontSize <= 10.0f) break;
+
+        // Scale the font down to the size that fits and measure again
+        float overflow = std::max((float)(textHeight + padding * 2) / m_height,
+                                  (float)(textWidth + padding * 2) / m_width);
+        fontSize = std::max(10.0f, fontSize / overflow * 0.98f);
+    }
 
     Gdiplus::Font font(L"Consolas", fontSize, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
-    Gdiplus::StringFormat format;
-    format.SetAlignment(Gdiplus::StringAlignmentFar);
-
-    Gdiplus::Bitmap probe(1, 1, PixelFormat32bppARGB);
-    Gdiplus::Graphics measure(&probe);
-    Gdiplus::RectF bounds;
-    measure.MeasureString(wide.c_str(), -1, &font, Gdiplus::PointF(0.0f, 0.0f), &format, &bounds);
-
-    int textWidth = (int)ceilf(bounds.Width);
-    int textHeight = (int)ceilf(bounds.Height);
     int width = textWidth + padding * 2;
     int height = textHeight + padding * 2;
 
@@ -499,8 +525,8 @@ void Renderer::UpdateClockTexture(const std::string& text) {
         pixels[i * 4 + 3] = (BYTE)(255.0f * alpha + 0.5f);
     }
 
-    if (m_clockSRV) { m_clockSRV->Release(); m_clockSRV = nullptr; }
-    if (m_clockTexture) { m_clockTexture->Release(); m_clockTexture = nullptr; }
+    if (srv) { srv->Release(); srv = nullptr; }
+    if (texture) { texture->Release(); texture = nullptr; }
 
     D3D11_TEXTURE2D_DESC desc = {};
     desc.Width = width;
@@ -516,11 +542,50 @@ void Renderer::UpdateClockTexture(const std::string& text) {
     initData.pSysMem = pixels.data();
     initData.SysMemPitch = width * 4;
 
-    if (FAILED(m_device->CreateTexture2D(&desc, &initData, &m_clockTexture))) return;
-    m_device->CreateShaderResourceView(m_clockTexture, NULL, &m_clockSRV);
-    m_clockWidth = width;
-    m_clockHeight = height;
-    m_clockText = text;
+    if (FAILED(m_device->CreateTexture2D(&desc, &initData, &texture))) return;
+    m_device->CreateShaderResourceView(texture, NULL, &srv);
+    outWidth = width;
+    outHeight = height;
+    cachedText = text;
+}
+
+// Draws a glow texture flush with the top right corner, one texel per screen pixel
+void Renderer::DrawGlowQuad(ID3D11ShaderResourceView* srv, int width, int height) {
+    if (!srv) return;
+
+    // Flush with the top right corner; the texture's own padding is the margin
+    float x = 1.0f - 2.0f * width / m_width;
+    float y = 1.0f - 2.0f * height / m_height;
+    XMFLOAT4 white = {1.0f, 1.0f, 1.0f, 1.0f};
+
+    Vertex vertices[6] = {
+        { {x, 1.0f, 0.0f}, white, {0.0f, 0.0f} },
+        { {1.0f, 1.0f, 0.0f}, white, {1.0f, 0.0f} },
+        { {x, y, 0.0f}, white, {0.0f, 1.0f} },
+        { {1.0f, 1.0f, 0.0f}, white, {1.0f, 0.0f} },
+        { {1.0f, y, 0.0f}, white, {1.0f, 1.0f} },
+        { {x, y, 0.0f}, white, {0.0f, 1.0f} }
+    };
+
+    D3D11_MAPPED_SUBRESOURCE ms;
+    m_context->Map(m_vertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &ms);
+    memcpy(ms.pData, vertices, sizeof(vertices));
+    m_context->Unmap(m_vertexBuffer, 0);
+
+    UINT stride = sizeof(Vertex);
+    UINT offset = 0;
+    m_context->IASetVertexBuffers(0, 1, &m_vertexBuffer, &stride, &offset);
+    m_context->IASetInputLayout(m_inputLayout);
+    m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    m_context->VSSetShader(m_vertexShader, NULL, 0);
+    m_context->PSSetShader(m_clockShader, NULL, 0);
+    m_context->PSSetShaderResources(0, 1, &srv);
+
+    m_context->Draw(6, 0);
+
+    // Unbind texture
+    ID3D11ShaderResourceView* nullSRV = nullptr;
+    m_context->PSSetShaderResources(0, 1, &nullSRV);
 }
 
 void Renderer::UpdateTextTexture(const std::string& text, bool rightAlign) {
@@ -628,21 +693,22 @@ void Renderer::RenderOSD() {
             osdText += (m_config.visEnabled[i] ? " [ENABLED]\n" : " [DISABLED]\n");
         }
         
-        osdText += "\nD: Close Menu\n";
-        osdText += "X: Reset All Settings";
+        osdText += "\nF4: Close Menu\n";
+        osdText += "CTRL+D: Reset All Settings";
     } else if (m_showHelp) {
-        osdText = "HELP (UNIVERSAL CONTROLS):\n\n"
-                  "H: Toggle Help\n"
-                  "I: Toggle Info (Vis Settings)\n"
-                  "C: Toggle Clock\n"
-                  "D: Disable Menu\n"
-                  "X: Reset All Settings\n"
-                  "F: Toggle Fullscreen\n"
-                  "B: Random Background\n"
-                  "[/]: Prev/Next Background\n"
+        osdText = "HELP (MAIN CONTROLS):\n\n"
+                  "F1: Toggle Help\n"
+                  "F2: Toggle Info (Vis Settings)\n"
+                  "F3: Toggle Clock\n"
+                  "F4: Disable Menu\n"
+                  "F5: Random Vis\n"
+                  "F6: Toggle Background\n"
+                  "F7/F8: Prev/Next Background\n"
+                  "F9: Random Background\n"
+                  "F11: Toggle Fullscreen\n"
+                  "CTRL+D: Reset All Settings\n"
                   "1-5: Jump to Vis\n"
                   "Left/Right: Change Vis\n"
-                  "R: Random Vis\n"
                   "ESC: Quit";
 
         // Each visualization supplies its own key list (blank line, then the vis controls)
@@ -722,6 +788,17 @@ void Renderer::RenderOSD() {
         osdText = ss.str();
     }
 
+    if (!m_showDisableMenu) {
+        // Help and info use the clock's glow look at 75% of the clock font
+        if (osdText != m_glowText && m_glowTimer >= OSD_REBUILD_INTERVAL) {
+            UpdateGlowTexture(osdText, OSD_FONT_SCALE, false, m_glowTexture, m_glowSRV, m_glowWidth, m_glowHeight, m_glowText);
+            m_glowTimer = 0.0f;
+        }
+        DrawGlowQuad(m_glowSRV, m_glowWidth, m_glowHeight);
+        return;
+    }
+
+    // The disable menu keeps the tinted box
     UpdateTextTexture(osdText, rightAlign);
 
     // Render Quad with Text Texture
@@ -858,40 +935,47 @@ void Renderer::HandleInput(WPARAM key) {
         SaveStateToConfig();
     }
     
+    bool ctrlDown = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+
     // Handle global/renderer-specific keys
-    if (key == 'H') {
+    if (key == VK_F1) {
         m_showHelp = !m_showHelp;
         if (m_showHelp) {
             m_showInfo = false;
             m_showDisableMenu = false;
         }
-    } else if (key == 'I') {
+    } else if (key == VK_F2) {
         m_showInfo = !m_showInfo;
         if (m_showInfo) { m_showHelp = false; m_showDisableMenu = false; }
-    } else if (key == 'C') {
+    } else if (key == VK_F3) {
         m_showClock = !m_showClock;
         if (m_showClock) { m_showHelp = false; m_showInfo = false; m_showDisableMenu = false; }
         SaveStateToConfig();
-    } else if (key == 'D') {
+    } else if (key == VK_F4) {
         m_showDisableMenu = !m_showDisableMenu;
         if (m_showDisableMenu) { m_showHelp = false; m_showInfo = false; }
-    } else if (key == 'X') {
-        // Reset all settings to defaults
+    } else if (key == 'D' && ctrlDown) {
+        // CTRL+D: reset all settings to defaults
         ResetToDefaults();
         m_showDisableMenu = false;
         m_showHelp = false;
         m_showInfo = false;
         m_showClock = false;
-    } else if (key == 'F') {
+    } else if (key == VK_F11) {
         m_isFullscreen = !m_isFullscreen;
         m_swapChain->SetFullscreenState(m_isFullscreen, NULL);
         SaveStateToConfig();
-    } else if (key == 'B') {
+    } else if (key == VK_F6) {
+        // Toggle the background on/off, keeping the loaded image
+        m_showBackground = !m_showBackground;
+        SaveStateToConfig();
+    } else if (key == VK_F9) {
         // Always load new background, ensure it's shown
         m_showBackground = true;
         LoadRandomBackground();
         SaveStateToConfig();
-    } else if (key == VK_OEM_4) { // '[' Key
+    } else if (key == VK_F7) {
+        // Previous background
         m_showBackground = true;
         if (m_backgroundFiles.empty()) ScanBackgrounds();
         if (!m_backgroundFiles.empty()) {
@@ -900,7 +984,8 @@ void Renderer::HandleInput(WPARAM key) {
             LoadBackground(m_currentBgIndex);
             SaveStateToConfig();
         }
-    } else if (key == VK_OEM_6) { // ']' Key
+    } else if (key == VK_F8) {
+        // Next background
         m_showBackground = true;
         if (m_backgroundFiles.empty()) ScanBackgrounds();
         if (!m_backgroundFiles.empty()) {
@@ -937,7 +1022,7 @@ void Renderer::HandleInput(WPARAM key) {
                 SaveStateToConfig();
             }
         }
-    } else if (key == 'R') {
+    } else if (key == VK_F5) {
         if (m_showDisableMenu) {
             // Disable menu is showing, don't do random
         } else {
@@ -1075,42 +1160,10 @@ void Renderer::RenderClock() {
     ss << dayBuffer;
     
     std::string clockText = ss.str();
-    if (clockText != m_clockText) UpdateClockTexture(clockText);
-    if (!m_clockSRV) return;
-
-    // Flush with the top right corner; the texture's own padding is the margin
-    float x = 1.0f - 2.0f * m_clockWidth / m_width;
-    float y = 1.0f - 2.0f * m_clockHeight / m_height;
-    XMFLOAT4 white = {1.0f, 1.0f, 1.0f, 1.0f};
-
-    Vertex vertices[6] = {
-        { {x, 1.0f, 0.0f}, white, {0.0f, 0.0f} },
-        { {1.0f, 1.0f, 0.0f}, white, {1.0f, 0.0f} },
-        { {x, y, 0.0f}, white, {0.0f, 1.0f} },
-        { {1.0f, 1.0f, 0.0f}, white, {1.0f, 0.0f} },
-        { {1.0f, y, 0.0f}, white, {1.0f, 1.0f} },
-        { {x, y, 0.0f}, white, {0.0f, 1.0f} }
-    };
-
-    D3D11_MAPPED_SUBRESOURCE ms;
-    m_context->Map(m_vertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &ms);
-    memcpy(ms.pData, vertices, sizeof(vertices));
-    m_context->Unmap(m_vertexBuffer, 0);
-
-    UINT stride = sizeof(Vertex);
-    UINT offset = 0;
-    m_context->IASetVertexBuffers(0, 1, &m_vertexBuffer, &stride, &offset);
-    m_context->IASetInputLayout(m_inputLayout);
-    m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    m_context->VSSetShader(m_vertexShader, NULL, 0);
-    m_context->PSSetShader(m_clockShader, NULL, 0);
-    m_context->PSSetShaderResources(0, 1, &m_clockSRV);
-
-    m_context->Draw(6, 0);
-
-    // Unbind texture
-    ID3D11ShaderResourceView* nullSRV = nullptr;
-    m_context->PSSetShaderResources(0, 1, &nullSRV);
+    if (clockText != m_clockText) {
+        UpdateGlowTexture(clockText, CLOCK_FONT_SCALE, true, m_clockTexture, m_clockSRV, m_clockWidth, m_clockHeight, m_clockText);
+    }
+    DrawGlowQuad(m_clockSRV, m_clockWidth, m_clockHeight);
 }
 
 void Renderer::SaveSnapshot(const std::string& filename) {
