@@ -127,6 +127,18 @@ Do not stretch but scale and crop as neccessary
 
 If a background is available, start with random background displayed always.
 
+### Color Gradients
+
+a global `gradients.json` file that any visualization can use (so we dont have to recompile just to tweak colors)
+
+LineFader is the first vis to use this, but other visualizations can pull from the same file later
+
+- lives alongside the config or in the app dir so users can edit it in VS Code (using hex color codes gives us VS Code's color picker)
+- contains a list of named gradients (eg Rainbow, Aurora Borealis, Fire, Sunset) so the program can show the name
+- each gradient has a name and a list of hex color codes that it smoothly blends through
+- gradients should loop smoothly back to the start instead of snapping
+- on startup, validate the file: if its missing, broken JSON, or has bad color codes, show a blunt warning explaining what went wrong and fall back to a built-in default gradient instead of crashing
+
 ## Controls
 
 Visualizations will have their own controls in addition to the main controls shown. they should never conflict with main controls.

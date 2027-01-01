@@ -4,12 +4,13 @@ Inspired by one of the milkdrop vis from winamp
 
 # controls
 
-- ,/.: decrease/ increasse fade. Max fade 0.5% min fade 0.05% increments of 0.05%
-- -/=: decrease/ increase scroll speed in units of pixels. min 1... max.. 50
-- m: rotate through mirroring of spectrum
+- `,` / `.` : decrease/ increasse fade. Max fade 0.5% min fade 0.05% increments of 0.05%
+- `-` / `=` : decrease/ increase scroll speed in units of pixels. min 1... max.. 50
+- `m` : rotate through mirroring of spectrum
   - No mirror
   - Mirror with bass at edge of screen. left side = Spectrum, Right = Flipped spectrum. This would be the default
   - Alt Mirror with bass in centre, Left side = flipped spectrum, right side = Spectrum
+- `g` : select gradient (start at plain white with no gradient then go through gradients in gradients.json)
 
 # Design
 

@@ -1,0 +1,80 @@
+{
+  "gradients": [
+    {
+      "name": "Fire",
+      "colors": [
+        "#3D0000",
+        "#B71C1C",
+        "#FF5722",
+        "#FFAB00",
+        "#FFF3B0",
+        "#FF5722",
+        "#B71C1C",
+        "#3D0000"
+      ]
+    },
+    {
+      "name": "Iridescent",
+      "colors": [
+        "#FF9CEE",
+        "#A2D2FF",
+        "#7BF1A8",
+        "#FFF59D",
+        "#C8A2FF",
+        "#FF9CEE"
+      ]
+    },
+    {
+      "name": "Water",
+      "colors": [
+        "#03045E",
+        "#0077B6",
+        "#00B4D8",
+        "#90E0EF",
+        "#00B4D8",
+        "#0077B6",
+        "#03045E"
+      ]
+    },
+    {
+      "name": "Rainbow",
+      "colors": [
+        "#FF0000",
+        "#FF8000",
+        "#FFFF00",
+        "#00FF00",
+        "#00FFFF",
+        "#0000FF",
+        "#8000FF",
+        "#FF0080",
+        "#FF0000"
+      ]
+    },
+    {
+      "name": "Fallout Radiation",
+      "colors": [
+        "#081C08",
+        "#1B431B",
+        "#38B000",
+        "#9EF01A",
+        "#CCFF33",
+        "#38B000",
+        "#1B431B",
+        "#081C08"
+      ]
+    },
+    {
+      "name": "Lightning",
+      "colors": [
+        "#0A1128",
+        "#1C3F95",
+        "#00B4FF",
+        "#E0F7FF",
+        "#FFFFFF",
+        "#00B4FF",
+        "#1C3F95",
+        "#0A1128"
+      ]
+    }
+  ]
+}
