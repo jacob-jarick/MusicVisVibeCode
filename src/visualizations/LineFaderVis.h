@@ -1,5 +1,7 @@
 #pragma once
 #include "BaseVisualization.h"
+#include <deque>
+#include <vector>
 
 class LineFaderVis : public BaseVisualization {
 public:
@@ -20,17 +22,29 @@ public:
 
 private:
     enum class MirrorMode { None, BassEdges, BassCenter };
-    
-    int m_scrollSpeed = 5;          // Scroll speed in pixels per frame (1-50)
-    float m_fadeRate = 0.005f;      // Fade rate per frame (0.0005 - 0.005, i.e., 0.05% - 0.50%)
+    enum class GradientStyle { AcrossLine, SolidColourCycle };
+
+    static constexpr int kBins = 224;             // Bins 0-223 are drawn (top 32 dropped)
+    static constexpr int kLastBin = 223;          // Index of the last drawn bin
+    static constexpr int kMaxLines = 50;          // Trail size: 2% per line = 50 visible lines
+    static constexpr float kGradientCycleSeconds = 5.0f;
+    static constexpr float kMinFadeStep = 0.02f;  // 2% per line, 50 lines
+    static constexpr float kMaxFadeStep = 0.25f;  // 25% per line, 4 lines
+    static constexpr float kFadeStepSize = 0.01f; // ',' / '.' step
+
+    // One line of the trail
+    struct Line {
+        float y[kBins];  // Smoothed spectrum values
+        float phase;     // Gradient position when the line was drawn (0-1)
+    };
+
+    int m_scrollSpeed = 5;            // Pixels a line moves up per frame (1-50)
+    float m_fadeStep = 0.10f;         // Extra transparency per line (0.02-0.25): 0.10 = 10 lines
     MirrorMode m_mirrorMode = MirrorMode::BassEdges;
-    int m_gradient = -1;            // -1 = Plain White (no gradient), 0..N-1 = index into gradients.json
+    int m_gradient = -1;              // -1 = Plain White (no gradient), 0..N-1 = index into gradients.json
+    GradientStyle m_gradientStyle = GradientStyle::AcrossLine;
+    float m_phase = 0.0f;             // Gradient cycle position (0-1), used by Solid Colour Cycle
     const GradientLibrary* m_gradients = nullptr;
-    
-    ID3D11Texture2D* m_historyTexture = nullptr;
-    ID3D11ShaderResourceView* m_historySRV = nullptr;
-    ID3D11RenderTargetView* m_historyRTV = nullptr;
-    ID3D11Texture2D* m_tempTexture = nullptr;
-    ID3D11ShaderResourceView* m_tempSRV = nullptr;
-    ID3D11RenderTargetView* m_tempRTV = nullptr;
+    std::deque<Line> m_lines;         // Trail: newest line first, oldest last
+    std::vector<Vertex> m_vertices;   // Vertex scratch buffer, reused every frame
 };

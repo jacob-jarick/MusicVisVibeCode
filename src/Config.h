@@ -26,9 +26,10 @@ public:
     
     // LineFader settings
     int lfScrollSpeed = 5;
-    float lfFadeRate = 0.005f;
+    float lfFadeStep = 0.10f;  // Extra transparency per line (0.02-0.25): 0.10 = 10 lines
     int lfMirrorMode = 1;  // 0=None, 1=BassEdges (default), 2=BassCenter
     int lfGradient = -1;   // -1=Plain White (default), 0..N-1 = index into gradients.json
+    int lfGradientStyle = 0;  // 0=Across Line (default), 1=Solid Colour Cycle
     
     // Spectrum2 settings
     float s2DecayRate = 5.0f;

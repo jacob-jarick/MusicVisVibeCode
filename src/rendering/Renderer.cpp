@@ -764,13 +764,16 @@ void Renderer::RenderOSD() {
             ss << "SETTINGS:\n";
             ss << "Scroll Speed: " << m_config.lfScrollSpeed << "\n";
             ss << "  -/=: Adjust Speed\n";
-            ss << "Fade Rate: " << (m_config.lfFadeRate * 100.0f) << "%\n";
+            ss << "Fade: " << (int)(m_config.lfFadeStep * 100.0f + 0.5f) << "% per line\n";
             ss << "  ,/.: Adjust Fade\n";
             const char* mirrorModes[] = {"None", "Bass at Edges", "Bass in Center"};
             ss << "Mirror: " << mirrorModes[m_config.lfMirrorMode] << "\n";
             ss << "  M: Cycle Mirror\n";
             ss << "Gradient: " << m_gradients.GetName(m_config.lfGradient) << "\n";
             ss << "  G: Cycle Gradient\n";
+            const char* gradientStyles[] = {"Across Line", "Solid Colour Cycle"};
+            ss << "Style: " << gradientStyles[(m_config.lfGradientStyle == 1) ? 1 : 0] << "\n";
+            ss << "  S: Cycle Style\n";
         } else if (m_currentVis == Visualization::Spectrum2) {
             ss << "SETTINGS:\n";
             ss << "Decay Rate: " << m_config.s2DecayRate << "\n";
