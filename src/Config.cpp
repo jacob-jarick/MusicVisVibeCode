@@ -68,6 +68,7 @@ bool Config::Load() {
         else if (key == "lfScrollSpeed") lfScrollSpeed = std::stoi(value);
         else if (key == "lfFadeRate") lfFadeRate = std::stof(value);
         else if (key == "lfMirrorMode") lfMirrorMode = std::stoi(value);
+        else if (key == "lfGradient") lfGradient = std::stoi(value);
         else if (key == "s2DecayRate") s2DecayRate = std::stof(value);
         else if (key == "s2MirrorMode") s2MirrorMode = std::stoi(value);
         else if (key == "circleRotationSpeed") circleRotationSpeed = std::stof(value);
@@ -148,7 +149,8 @@ bool Config::Save() {
     file << "# LineFader Settings\n";
     file << "lfScrollSpeed=" << lfScrollSpeed << "\n";
     file << "lfFadeRate=" << lfFadeRate << "\n";
-    file << "lfMirrorMode=" << lfMirrorMode << "\n\n";
+    file << "lfMirrorMode=" << lfMirrorMode << "\n";
+    file << "lfGradient=" << lfGradient << "\n\n";
     
     file << "# Spectrum2 Settings\n";
     file << "s2DecayRate=" << s2DecayRate << "\n";
@@ -194,6 +196,7 @@ void Config::Reset() {
     lfScrollSpeed = 5;
     lfFadeRate = 0.005f;
     lfMirrorMode = 1;
+    lfGradient = -1;
 
     s2DecayRate = 5.0f;
     s2MirrorMode = 1;

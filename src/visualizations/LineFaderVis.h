@@ -16,6 +16,7 @@ public:
     void ResetToDefaults() override;
     void SaveState(class Config& config, int visIndex) override;
     void LoadState(class Config& config, int visIndex) override;
+    void SetGradientLibrary(const GradientLibrary* gradients) override;
 
 private:
     enum class MirrorMode { None, BassEdges, BassCenter };
@@ -23,6 +24,8 @@ private:
     int m_scrollSpeed = 5;          // Scroll speed in pixels per frame (1-50)
     float m_fadeRate = 0.005f;      // Fade rate per frame (0.0005 - 0.005, i.e., 0.05% - 0.50%)
     MirrorMode m_mirrorMode = MirrorMode::BassEdges;
+    int m_gradient = -1;            // -1 = Plain White (no gradient), 0..N-1 = index into gradients.json
+    const GradientLibrary* m_gradients = nullptr;
     
     ID3D11Texture2D* m_historyTexture = nullptr;
     ID3D11ShaderResourceView* m_historySRV = nullptr;

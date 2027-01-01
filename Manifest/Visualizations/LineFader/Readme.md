@@ -11,6 +11,7 @@ Inspired by one of the milkdrop vis from winamp
   - Mirror with bass at edge of screen. left side = Spectrum, Right = Flipped spectrum. This would be the default
   - Alt Mirror with bass in centre, Left side = flipped spectrum, right side = Spectrum
 - `g` : select gradient (start at plain white with no gradient then go through gradients in gradients.json)
+- `s` : cycle gradient application style
 
 # Design
 
@@ -25,3 +26,9 @@ Update will follow this pattern.
 - take all existing lines, move up screen by set pixel amount
 - Fade all lines, with goal being oldest highest will be darkest.
 - Draw new line down bottom of screen.
+
+
+# gradient application style
+
+- gradient applied across line from start to end
+- line is 1 solid colour, line changes to next step in the gradient, full rotation of gradient should complete in 5 seconds.

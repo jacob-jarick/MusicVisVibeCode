@@ -28,6 +28,7 @@ public:
     int lfScrollSpeed = 5;
     float lfFadeRate = 0.005f;
     int lfMirrorMode = 1;  // 0=None, 1=BassEdges (default), 2=BassCenter
+    int lfGradient = -1;   // -1=Plain White (default), 0..N-1 = index into gradients.json
     
     // Spectrum2 settings
     float s2DecayRate = 5.0f;

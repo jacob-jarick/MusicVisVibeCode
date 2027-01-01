@@ -57,6 +57,27 @@ See `Manifest/Visualizations/Spectrum/Manifest.md` for detailed specifications.
 - Do not stretch; scale and crop as necessary.
 - The build copies `Backgrounds/` next to the executable (POST_BUILD step in `CMakeLists.txt`). The folder is looked up relative to the working directory, so run the exe from the repo root or from `build/`.
 
+#### Color Gradients
+
+A global `gradients.json` that any visualization can use, so colors can be tweaked without recompiling. LineFader is the first visualization to use it.
+
+- **Default**: `gradients.json` in the app directory (next to the exe). The build copies the repo root file there (POST_BUILD step in `CMakeLists.txt`, same as `Backgrounds`). Lookup order: exe directory, then the working directory.
+- **User copy**: `%USERPROFILE%\.musicvibecode\gradients.json`, next to `config.txt`. This is the file users edit - VS Code shows its color picker for the hex color codes.
+- **Startup load** (once, at startup):
+  1. Parse and validate the user copy.
+  2. If the user copy is missing or invalid (broken JSON, missing `gradients`, empty list, missing or empty `name`, bad color code), print a blunt warning that says exactly what is wrong, then validate the app default and copy it over the user copy (overwriting the broken file) and load that.
+  3. If the app default is also missing or invalid, print a blunt warning and use a single built-in gradient defined in code (`Default`, `#FFFFFF`, `#FFFFFF`). A bad file never crashes the app.
+- **Format**:
+  ```json
+  {
+    "gradients": [
+      { "name": "Fire", "colors": ["#3D0000", "#B71C1C", "#FF5722"] }
+    ]
+  }
+  ```
+  - Each gradient has a `name` and a `colors` list. Colors must be `#RRGGBB` (case-insensitive); anything else fails validation. Unknown keys are ignored.
+  - Colors blend linearly in RGB. If the last color is not the same as the first, the first color is appended when loading, so the gradient loops smoothly back to the start instead of snapping.
+
 ## Controls (Global)
 
 Bindings as implemented in `Renderer::HandleInput` and shown in the in-game menus:

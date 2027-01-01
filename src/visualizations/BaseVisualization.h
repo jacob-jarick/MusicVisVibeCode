@@ -6,6 +6,8 @@
 
 using namespace DirectX;
 
+class GradientLibrary;
+
 struct Vertex {
     XMFLOAT3 position;
     XMFLOAT4 color;
@@ -39,6 +41,9 @@ public:
     // Save/load state to/from config
     virtual void SaveState(class Config& config, int visIndex) = 0;
     virtual void LoadState(class Config& config, int visIndex) = 0;
+
+    // Optional: the shared colour gradients from gradients.json. Visualizations that use them override this.
+    virtual void SetGradientLibrary(const GradientLibrary* gradients) { (void)gradients; }
 
 protected:
     ID3D11Device* m_device = nullptr;

@@ -31,14 +31,17 @@ if(WIN32)
     )
 endif()
 
-# Bundle the backgrounds next to the executable so it can be run straight from the build folder.
-# (The app scans for "Backgrounds" relative to its working directory.)
+# Bundle the backgrounds and the default gradients.json next to the executable so it can be run
+# straight from the build folder. (The app scans for "Backgrounds" relative to its working
+# directory and looks for gradients.json next to the exe first.)
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.26)
     add_custom_command(TARGET MusicVisVibeCode POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${CMAKE_CURRENT_SOURCE_DIR}/Backgrounds" "$<TARGET_FILE_DIR:MusicVisVibeCode>/Backgrounds"
-        COMMENT "Copying Backgrounds next to the executable")
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/gradients.json" "$<TARGET_FILE_DIR:MusicVisVibeCode>/gradients.json"
+        COMMENT "Copying Backgrounds and gradients.json next to the executable")
 else()
     add_custom_command(TARGET MusicVisVibeCode POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/Backgrounds" "$<TARGET_FILE_DIR:MusicVisVibeCode>/Backgrounds"
-        COMMENT "Copying Backgrounds next to the executable")
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/gradients.json" "$<TARGET_FILE_DIR:MusicVisVibeCode>/gradients.json"
+        COMMENT "Copying Backgrounds and gradients.json next to the executable")
 endif()

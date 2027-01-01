@@ -251,9 +251,13 @@ bool Renderer::Initialize(HINSTANCE hInstance, int width, int height, int startV
     m_visualizations[3] = std::make_unique<CircleVis>();
     m_visualizations[4] = std::make_unique<OutRunVis>();
 
+    // Load the shared color gradients (validates gradients.json and repairs the user copy)
+    m_gradients.Load();
+
     // Initialize all visualizations
     for (int i = 0; i < Config::VIS_COUNT; i++) {
         m_visualizations[i]->Initialize(m_device, m_context, width, height);
+        m_visualizations[i]->SetGradientLibrary(&m_gradients);
     }
 
     // Load config and apply settings
@@ -765,6 +769,8 @@ void Renderer::RenderOSD() {
             const char* mirrorModes[] = {"None", "Bass at Edges", "Bass in Center"};
             ss << "Mirror: " << mirrorModes[m_config.lfMirrorMode] << "\n";
             ss << "  M: Cycle Mirror\n";
+            ss << "Gradient: " << m_gradients.GetName(m_config.lfGradient) << "\n";
+            ss << "  G: Cycle Gradient\n";
         } else if (m_currentVis == Visualization::Spectrum2) {
             ss << "SETTINGS:\n";
             ss << "Decay Rate: " << m_config.s2DecayRate << "\n";

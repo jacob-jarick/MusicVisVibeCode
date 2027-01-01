@@ -33,6 +33,15 @@ Three mirroring modes, cycled via the 'M' key:
 ### Background Support
 Yes - visualization supports background images as per global specification.
 
+### Color Gradients
+
+- Uses the shared `gradients.json` (see `Manifest/Manifest.md`, Color Gradients).
+- `G` cycles the gradient: `Plain White` (no gradient) then each gradient in `gradients.json` in file order, then back to `Plain White`.
+- `Plain White` draws the line as a solid white stroke (the light blue outline is gone).
+- With a gradient selected, the line core takes the gradient color and the outer stroke takes a darker shade of the same color (55% brightness).
+- Gradient position follows the bin index: `t = bin / 223`, so bass is at `t = 0`, and both halves of a mirrored line use the same colors.
+- Persisted as `lfGradient` (-1 = Plain White, 0..N-1 = index into the gradients list). Default `-1`. An index that no longer exists after editing `gradients.json` falls back to `-1` when loading.
+
 ## Controls (Visualization-Specific)
 
 - `,` (Comma): Decrease fade rate by 0.05%
@@ -40,6 +49,7 @@ Yes - visualization supports background images as per global specification.
 - `-` (Minus): Decrease scroll speed by 1 pixel
 - `=` (Equals): Increase scroll speed by 1 pixel
 - `M`: Cycle through mirroring modes (No Mirror → Bass at Edges → Bass in Center → repeat)
+- `G`: Cycle gradient (Plain White → each gradient in `gradients.json` in file order → back to Plain White)
 
 **Fade Rate Range**:
 - Minimum: 0.05% per frame (slowest fade, longest trails)
@@ -58,6 +68,7 @@ When Info Overlay is shown, display:
 - Current scroll speed (in pixels)
 - Current fade rate (as percentage)
 - Current mirroring mode as the code prints it: `None`, `Bass at Edges` or `Bass in Center` (order 0 = None, 1 = Bass at Edges, 2 = Bass in Center)
+- Current gradient name, or `Plain White` when no gradient is selected
 
 ## Technical Implementation Notes
 

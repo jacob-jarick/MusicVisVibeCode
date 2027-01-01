@@ -8,6 +8,7 @@
 #include <memory>
 #include "../audio/AudioEngine.h"
 #include "../Config.h"
+#include "../Gradients.h"
 #include "../visualizations/BaseVisualization.h"
 
 using namespace DirectX;
@@ -67,6 +68,9 @@ private:
     
     // Config
     Config m_config;
+
+    // Shared color gradients (gradients.json)
+    GradientLibrary m_gradients;
     
     // Text Rendering
     ID3D11Texture2D* m_textTexture = nullptr;

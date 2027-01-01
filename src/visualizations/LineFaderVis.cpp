@@ -1,5 +1,6 @@
 #include "LineFaderVis.h"
 #include "../Config.h"
+#include "../Gradients.h"
 #include <algorithm>
 #include <cmath>
 
@@ -120,13 +121,25 @@ void LineFaderVis::Update(float deltaTime, const AudioData& audioData, bool useN
         smoothedSpectrum[i] = (prev + val + next) / 3.0f;
     }
     
-    // Helper lambda to draw a line segment with lightning bolt style
-    auto DrawLineSegment = [&](float x1, float y1, float x2, float y2) {
-        XMFLOAT4 lightBlue = {0.4f, 0.7f, 1.0f, 1.0f};  // Light blue outline
-        XMFLOAT4 whiteCore = {1.0f, 1.0f, 1.0f, 1.0f};  // White center
-        
-        float outerThickness = 0.004f;  // Outer blue line thickness
-        float innerThickness = 0.002f;  // Inner white line thickness
+    // Colours for the line: Plain White when no gradient is selected, otherwise the gradient colour at t.
+    // With a gradient the core is the gradient colour and the outer stroke is a darker shade of it.
+    const bool useGradient = m_gradients && m_gradient >= 0 && m_gradient < m_gradients->GetCount();
+    auto LineColors = [&](float t, XMFLOAT4& core, XMFLOAT4& edge) {
+        if (useGradient) {
+            core = m_gradients->GetGradients()[m_gradient].Sample(t);
+            edge = { core.x * 0.55f, core.y * 0.55f, core.z * 0.55f, 1.0f };
+        } else {
+            core = white;  // Plain White - solid white line, no separate outline colour
+            edge = white;
+        }
+    };
+
+    // Helper lambda to draw a line segment: darker outer stroke plus a brighter core
+    auto DrawLineSegment = [&](float x1, float y1, float x2, float y2,
+                               const XMFLOAT4& core1, const XMFLOAT4& edge1,
+                               const XMFLOAT4& core2, const XMFLOAT4& edge2) {
+        float outerThickness = 0.004f;  // Outer stroke thickness
+        float innerThickness = 0.002f;  // Inner core thickness
         
         // Calculate perpendicular offset for line thickness
         float dx = x2 - x1;
@@ -137,23 +150,23 @@ void LineFaderVis::Update(float deltaTime, const AudioData& audioData, bool useN
         float perpX = -dy / len;
         float perpY = dx / len;
         
-        // Draw outer (light blue) line
-        vertices.push_back({ {x1 + perpX * outerThickness, y1 + perpY * outerThickness, 0.0f}, lightBlue, {-1.0f, -1.0f} });
-        vertices.push_back({ {x2 + perpX * outerThickness, y2 + perpY * outerThickness, 0.0f}, lightBlue, {-1.0f, -1.0f} });
-        vertices.push_back({ {x1 - perpX * outerThickness, y1 - perpY * outerThickness, 0.0f}, lightBlue, {-1.0f, -1.0f} });
+        // Draw outer stroke
+        vertices.push_back({ {x1 + perpX * outerThickness, y1 + perpY * outerThickness, 0.0f}, edge1, {-1.0f, -1.0f} });
+        vertices.push_back({ {x2 + perpX * outerThickness, y2 + perpY * outerThickness, 0.0f}, edge2, {-1.0f, -1.0f} });
+        vertices.push_back({ {x1 - perpX * outerThickness, y1 - perpY * outerThickness, 0.0f}, edge1, {-1.0f, -1.0f} });
         
-        vertices.push_back({ {x2 + perpX * outerThickness, y2 + perpY * outerThickness, 0.0f}, lightBlue, {-1.0f, -1.0f} });
-        vertices.push_back({ {x2 - perpX * outerThickness, y2 - perpY * outerThickness, 0.0f}, lightBlue, {-1.0f, -1.0f} });
-        vertices.push_back({ {x1 - perpX * outerThickness, y1 - perpY * outerThickness, 0.0f}, lightBlue, {-1.0f, -1.0f} });
+        vertices.push_back({ {x2 + perpX * outerThickness, y2 + perpY * outerThickness, 0.0f}, edge2, {-1.0f, -1.0f} });
+        vertices.push_back({ {x2 - perpX * outerThickness, y2 - perpY * outerThickness, 0.0f}, edge2, {-1.0f, -1.0f} });
+        vertices.push_back({ {x1 - perpX * outerThickness, y1 - perpY * outerThickness, 0.0f}, edge1, {-1.0f, -1.0f} });
         
-        // Draw inner (white) line
-        vertices.push_back({ {x1 + perpX * innerThickness, y1 + perpY * innerThickness, 0.0f}, whiteCore, {-1.0f, -1.0f} });
-        vertices.push_back({ {x2 + perpX * innerThickness, y2 + perpY * innerThickness, 0.0f}, whiteCore, {-1.0f, -1.0f} });
-        vertices.push_back({ {x1 - perpX * innerThickness, y1 - perpY * innerThickness, 0.0f}, whiteCore, {-1.0f, -1.0f} });
+        // Draw inner core
+        vertices.push_back({ {x1 + perpX * innerThickness, y1 + perpY * innerThickness, 0.0f}, core1, {-1.0f, -1.0f} });
+        vertices.push_back({ {x2 + perpX * innerThickness, y2 + perpY * innerThickness, 0.0f}, core2, {-1.0f, -1.0f} });
+        vertices.push_back({ {x1 - perpX * innerThickness, y1 - perpY * innerThickness, 0.0f}, core1, {-1.0f, -1.0f} });
         
-        vertices.push_back({ {x2 + perpX * innerThickness, y2 + perpY * innerThickness, 0.0f}, whiteCore, {-1.0f, -1.0f} });
-        vertices.push_back({ {x2 - perpX * innerThickness, y2 - perpY * innerThickness, 0.0f}, whiteCore, {-1.0f, -1.0f} });
-        vertices.push_back({ {x1 - perpX * innerThickness, y1 - perpY * innerThickness, 0.0f}, whiteCore, {-1.0f, -1.0f} });
+        vertices.push_back({ {x2 + perpX * innerThickness, y2 + perpY * innerThickness, 0.0f}, core2, {-1.0f, -1.0f} });
+        vertices.push_back({ {x2 - perpX * innerThickness, y2 - perpY * innerThickness, 0.0f}, core2, {-1.0f, -1.0f} });
+        vertices.push_back({ {x1 - perpX * innerThickness, y1 - perpY * innerThickness, 0.0f}, core1, {-1.0f, -1.0f} });
     };
     
     vertices.clear();
@@ -162,56 +175,42 @@ void LineFaderVis::Update(float deltaTime, const AudioData& audioData, bool useN
     float baseY = -1.0f;
     float scaleHeight = 0.8f;  // Use 80% of screen height for spectrum
     
+    // Draw one smoothed spectrum segment. t follows the bin index, so bass is at t = 0 and both
+    // halves of a mirrored line get the same colours.
+    auto DrawSegment = [&](int i, float x1, float x2) {
+        float y1 = baseY + smoothedSpectrum[i] * scaleHeight;
+        float y2 = baseY + smoothedSpectrum[i + 1] * scaleHeight;
+        XMFLOAT4 core1, edge1, core2, edge2;
+        LineColors((float)i / 223.0f, core1, edge1);
+        LineColors((float)(i + 1) / 223.0f, core2, edge2);
+        DrawLineSegment(x1, y1, x2, y2, core1, edge1, core2, edge2);
+    };
+
     // Draw based on mirror mode
     if (m_mirrorMode == MirrorMode::None) {
         // No mirror - full spectrum across screen (using first 224 bins, dropping high end)
         for (int i = 0; i < 223; i++) {
-            float x1 = -1.0f + (float)i / 223.0f * 2.0f;
-            float x2 = -1.0f + (float)(i + 1) / 223.0f * 2.0f;
-            float y1 = baseY + smoothedSpectrum[i] * scaleHeight;
-            float y2 = baseY + smoothedSpectrum[i + 1] * scaleHeight;
-            
-            DrawLineSegment(x1, y1, x2, y2);
+            DrawSegment(i, -1.0f + (float)i / 223.0f * 2.0f, -1.0f + (float)(i + 1) / 223.0f * 2.0f);
         }
     } else if (m_mirrorMode == MirrorMode::BassEdges) {
         // Bass at edges - mirror at center
         // Left half: normal spectrum (using first 224 bins)
         for (int i = 0; i < 223; i++) {
-            float x1 = -1.0f + (float)i / 223.0f;
-            float x2 = -1.0f + (float)(i + 1) / 223.0f;
-            float y1 = baseY + smoothedSpectrum[i] * scaleHeight;
-            float y2 = baseY + smoothedSpectrum[i + 1] * scaleHeight;
-            
-            DrawLineSegment(x1, y1, x2, y2);
+            DrawSegment(i, -1.0f + (float)i / 223.0f, -1.0f + (float)(i + 1) / 223.0f);
         }
         // Right half: flipped spectrum (using first 224 bins)
         for (int i = 0; i < 223; i++) {
-            float x1 = 1.0f - (float)i / 223.0f;
-            float x2 = 1.0f - (float)(i + 1) / 223.0f;
-            float y1 = baseY + smoothedSpectrum[i] * scaleHeight;
-            float y2 = baseY + smoothedSpectrum[i + 1] * scaleHeight;
-            
-            DrawLineSegment(x1, y1, x2, y2);
+            DrawSegment(i, 1.0f - (float)i / 223.0f, 1.0f - (float)(i + 1) / 223.0f);
         }
     } else {  // BassCenter
         // Bass in center - mirror at edges
         // Left half: flipped spectrum (using first 224 bins)
         for (int i = 0; i < 223; i++) {
-            float x1 = 0.0f - (float)i / 223.0f;
-            float x2 = 0.0f - (float)(i + 1) / 223.0f;
-            float y1 = baseY + smoothedSpectrum[i] * scaleHeight;
-            float y2 = baseY + smoothedSpectrum[i + 1] * scaleHeight;
-            
-            DrawLineSegment(x1, y1, x2, y2);
+            DrawSegment(i, 0.0f - (float)i / 223.0f, 0.0f - (float)(i + 1) / 223.0f);
         }
         // Right half: normal spectrum (using first 224 bins)
         for (int i = 0; i < 223; i++) {
-            float x1 = 0.0f + (float)i / 223.0f;
-            float x2 = 0.0f + (float)(i + 1) / 223.0f;
-            float y1 = baseY + smoothedSpectrum[i] * scaleHeight;
-            float y2 = baseY + smoothedSpectrum[i + 1] * scaleHeight;
-            
-            DrawLineSegment(x1, y1, x2, y2);
+            DrawSegment(i, 0.0f + (float)i / 223.0f, 0.0f + (float)(i + 1) / 223.0f);
         }
     }
     
@@ -280,29 +279,48 @@ void LineFaderVis::HandleInput(WPARAM key) {
         } else {
             m_mirrorMode = MirrorMode::None;
         }
+    } else if (key == 'G') {
+        // Cycle: Plain White (-1) -> each gradient in gradients.json -> back to Plain White
+        int count = m_gradients ? m_gradients->GetCount() : 0;
+        if (count > 0) {
+            if (m_gradient < -1) m_gradient = -1;
+            m_gradient++;
+            if (m_gradient >= count) m_gradient = -1;
+        }
     }
 }
 
 std::string LineFaderVis::GetHelpText() const {
     return ",/.: Adjust Fade Rate\n"
            "-/=: Adjust Scroll Speed\n"
-           "M: Cycle Mirror Mode";
+           "M: Cycle Mirror Mode\n"
+           "G: Cycle Gradient";
 }
 
 void LineFaderVis::ResetToDefaults() {
     m_scrollSpeed = 5;
     m_fadeRate = 0.005f;
     m_mirrorMode = MirrorMode::BassEdges;
+    m_gradient = -1;
 }
 
 void LineFaderVis::SaveState(Config& config, int visIndex) {
     config.lfScrollSpeed = m_scrollSpeed;
     config.lfFadeRate = m_fadeRate;
     config.lfMirrorMode = (int)m_mirrorMode;
+    config.lfGradient = m_gradient;
 }
 
 void LineFaderVis::LoadState(Config& config, int visIndex) {
     m_scrollSpeed = config.lfScrollSpeed;
     m_fadeRate = config.lfFadeRate;
     m_mirrorMode = (MirrorMode)config.lfMirrorMode;
+    m_gradient = config.lfGradient;
+    // The saved gradient can be gone after gradients.json was edited
+    int count = m_gradients ? m_gradients->GetCount() : 0;
+    if (m_gradient < 0 || m_gradient >= count) m_gradient = -1;
+}
+
+void LineFaderVis::SetGradientLibrary(const GradientLibrary* gradients) {
+    m_gradients = gradients;
 }
