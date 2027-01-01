@@ -22,8 +22,8 @@ Use highest value from each bucket to set each vu bar.
 
 # Controls
 
-- **-**: reduce peak decay speed (not wired up yet - the info screen shows the key but nothing handles it)
-- **=**: increase peak decay speed (same)
+- **-**: reduce peak decay speed (bottom is 0.1 segments a second)
+- **=**: increase peak decay speed (top is 20 segments a second)
 
 # Background
 

@@ -104,6 +104,8 @@ The `AudioData` struct is the contract between audio engine and visualizations:
 - **Ceiling**: `peak` is clamped to a minimum of 0.667, so `Scale <= 1.5`
 - There is no `MIN_SCALE` floor in the code
 
+**Threading**: the capture thread updates `AudioData` under a mutex; `GetData()` returns a mutex-protected copy (snapshot). `Initialize()` waits for the capture thread's WASAPI setup and returns false if it fails.
+
 ### Config System
 
 `Config` class (`src/Config.{h,cpp}`) persists settings to `~/.musicvibecode/config.txt`:

@@ -27,11 +27,11 @@ public:
     // LineFader settings
     int lfScrollSpeed = 5;
     float lfFadeRate = 0.005f;
-    int lfMirrorMode = 0;  // 0=None, 1=BassEdges, 2=BassCenter
+    int lfMirrorMode = 1;  // 0=None, 1=BassEdges (default), 2=BassCenter
     
     // Spectrum2 settings
     float s2DecayRate = 5.0f;
-    int s2MirrorMode = 0;  // 0=None, 1=BassEdges, 2=BassCenter
+    int s2MirrorMode = 1;  // 0=None, 1=BassEdges (default), 2=BassCenter
     
     // Circle settings
     float circleRotationSpeed = 0.1f;  // Rotation speed in degrees per frame

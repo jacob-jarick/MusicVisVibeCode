@@ -2,6 +2,41 @@
 #include "../Config.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <iostream>
+#include <d3dcompiler.h>
+
+// Same colour handling as the renderer's OSD shader (luminance becomes alpha), plus a 3x3 box blur
+// of the sampled history. The vertex colour alpha carries the per-frame blur mix, rgb the fade.
+const char* CIRCLE_FEEDBACK_PS_SRC = R"(
+Texture2D tex : register(t0);
+SamplerState sam : register(s0);
+
+struct PS_INPUT {
+    float4 pos : SV_POSITION;
+    float4 col : COLOR;
+    float2 tex : TEXCOORD;
+};
+
+float4 main(PS_INPUT input) : SV_Target {
+    float width, height;
+    tex.GetDimensions(width, height);
+    float2 d = 1.0 / float2(width, height);
+
+    float3 sharp = tex.Sample(sam, input.tex).rgb;
+    float3 blurred = 0.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            blurred += tex.Sample(sam, input.tex + float2(x, y) * d).rgb;
+        }
+    }
+    blurred /= 9.0;
+
+    float3 rgb = lerp(sharp, blurred, input.col.a) * input.col.rgb;
+    float alpha = dot(sharp, float3(0.299, 0.587, 0.114));
+    return float4(rgb, alpha);
+}
+)";
 
 bool CircleVis::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, int width, int height) {
     m_device = device;
@@ -32,6 +67,17 @@ bool CircleVis::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, i
     float clearColor[] = { 0.0f, 0.0f, 0.0f, 0.0f };
     context->ClearRenderTargetView(m_historyRTV, clearColor);
     context->ClearRenderTargetView(m_tempRTV, clearColor);
+
+    // Feedback pass shader (zoom + fade + blur)
+    ID3DBlob* blob = nullptr;
+    ID3DBlob* errors = nullptr;
+    if (SUCCEEDED(D3DCompile(CIRCLE_FEEDBACK_PS_SRC, strlen(CIRCLE_FEEDBACK_PS_SRC), nullptr, nullptr, nullptr, "main", "ps_4_0", 0, 0, &blob, &errors))) {
+        device->CreatePixelShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &m_feedbackShader);
+    } else if (errors) {
+        std::cerr << "CircleVis: feedback shader failed to compile: " << (const char*)errors->GetBufferPointer() << std::endl;
+    }
+    if (blob) blob->Release();
+    if (errors) errors->Release();
     
     return true;
 }
@@ -43,6 +89,7 @@ void CircleVis::Cleanup() {
     if (m_tempSRV) { m_tempSRV->Release(); m_tempSRV = nullptr; }
     if (m_tempRTV) { m_tempRTV->Release(); m_tempRTV = nullptr; }
     if (m_tempTexture) { m_tempTexture->Release(); m_tempTexture = nullptr; }
+    if (m_feedbackShader) { m_feedbackShader->Release(); m_feedbackShader = nullptr; }
 }
 
 void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNormalized,
@@ -80,7 +127,9 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     if (fadeAlpha < 0.0f) fadeAlpha = 0.0f;
     if (fadeAlpha > 1.0f) fadeAlpha = 1.0f;
     
-    XMFLOAT4 fadeColor = {fadeAlpha, fadeAlpha, fadeAlpha, 1.0f};
+    // The feedback shader uses the vertex alpha as this frame's blur mix
+    float blurMix = std::clamp(m_blurRate / 100.0f, 0.0f, 1.0f);
+    XMFLOAT4 fadeColor = {fadeAlpha, fadeAlpha, fadeAlpha, blurMix};
     
     // Draw previous frame zoomed out (tunnel effect)
     vertices.clear();
@@ -100,7 +149,7 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     m_context->IASetInputLayout(inputLayout);
     m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     m_context->VSSetShader(vertexShader, NULL, 0);
-    m_context->PSSetShader(pixelShader, NULL, 0);
+    m_context->PSSetShader(m_feedbackShader ? m_feedbackShader : pixelShader, NULL, 0);
     m_context->PSSetShaderResources(0, 1, &m_historySRV);
     m_context->Draw(6, 0);
     
@@ -371,6 +420,8 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     memcpy(ms.pData, vertices.data(), vertices.size() * sizeof(Vertex));
     m_context->Unmap(vertexBuffer, 0);
     
+    // Back to the shared shader for the circle geometry
+    m_context->PSSetShader(pixelShader, NULL, 0);
     m_context->Draw(vertices.size(), 0);
     
     // Step 6: Copy temp texture back to history texture for next frame (feedback loop!)

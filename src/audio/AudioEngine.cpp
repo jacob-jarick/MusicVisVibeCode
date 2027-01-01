@@ -23,7 +23,23 @@ AudioEngine::~AudioEngine() {
 bool AudioEngine::Initialize() {
     m_running = true;
     m_audioThread = std::thread(&AudioEngine::AudioThread, this);
-    return true;
+
+    // The capture thread does the WASAPI setup and reports back; wait for the verdict
+    std::unique_lock<std::mutex> lock(m_mutex);
+    m_initCv.wait(lock, [this] { return m_initDone; });
+    bool ok = m_initOk;
+    lock.unlock();
+
+    if (!ok) {
+        m_running = false;
+        if (m_audioThread.joinable()) m_audioThread.join();
+    }
+    return ok;
+}
+
+AudioData AudioEngine::GetData() const {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    return m_data;
 }
 
 void AudioEngine::Update() {
@@ -61,27 +77,50 @@ void AudioEngine::AudioThread() {
     IAudioCaptureClient* pCaptureClient = NULL;
     WAVEFORMATEX* pwfx = NULL;
 
-    hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), NULL, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&pEnumerator);
-    if (FAILED(hr)) return;
+    // Set everything up first so Initialize() can report a failure to the caller
+    bool ok = false;
+    do {
+        hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), NULL, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (void**)&pEnumerator);
+        if (FAILED(hr)) break;
 
-    hr = pEnumerator->GetDefaultAudioEndpoint(eRender, eConsole, &pDevice);
-    if (FAILED(hr)) return;
+        hr = pEnumerator->GetDefaultAudioEndpoint(eRender, eConsole, &pDevice);
+        if (FAILED(hr)) break;
 
-    hr = pDevice->Activate(__uuidof(IAudioClient), CLSCTX_ALL, NULL, (void**)&pAudioClient);
-    if (FAILED(hr)) return;
+        hr = pDevice->Activate(__uuidof(IAudioClient), CLSCTX_ALL, NULL, (void**)&pAudioClient);
+        if (FAILED(hr)) break;
 
-    hr = pAudioClient->GetMixFormat(&pwfx);
-    if (FAILED(hr)) return;
+        hr = pAudioClient->GetMixFormat(&pwfx);
+        if (FAILED(hr)) break;
 
-    // Initialize for loopback capture
-    hr = pAudioClient->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 10000000, 0, pwfx, NULL);
-    if (FAILED(hr)) return;
+        // Initialize for loopback capture
+        hr = pAudioClient->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 10000000, 0, pwfx, NULL);
+        if (FAILED(hr)) break;
 
-    hr = pAudioClient->GetService(__uuidof(IAudioCaptureClient), (void**)&pCaptureClient);
-    if (FAILED(hr)) return;
+        hr = pAudioClient->GetService(__uuidof(IAudioCaptureClient), (void**)&pCaptureClient);
+        if (FAILED(hr)) break;
 
-    hr = pAudioClient->Start();
-    if (FAILED(hr)) return;
+        hr = pAudioClient->Start();
+        if (FAILED(hr)) break;
+
+        ok = true;
+    } while (false);
+
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        m_initOk = ok;
+        m_initDone = true;
+    }
+    m_initCv.notify_all();
+
+    if (!ok) {
+        if (pEnumerator) pEnumerator->Release();
+        if (pDevice) pDevice->Release();
+        if (pAudioClient) pAudioClient->Release();
+        if (pCaptureClient) pCaptureClient->Release();
+        if (pwfx) CoTaskMemFree(pwfx);
+        CoUninitialize();
+        return;
+    }
 
     UINT32 packetLength = 0;
     BYTE* pData;
@@ -101,11 +140,12 @@ void AudioEngine::AudioThread() {
             hr = pCaptureClient->GetBuffer(&pData, &numFramesAvailable, &flags, NULL, NULL);
             if (FAILED(hr)) break;
 
-            if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {
-                m_data.playing = false;
-            } else {
-                m_data.playing = true;
-                
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                m_data.playing = (flags & AUDCLNT_BUFFERFLAGS_SILENT) == 0;
+            }
+
+            if (!(flags & AUDCLNT_BUFFERFLAGS_SILENT)) {
                 // Process audio data
                 // Assuming float format (WAVE_FORMAT_IEEE_FLOAT) which is standard for WASAPI Shared Mode
                 float* pFloatData = (float*)pData;
@@ -166,8 +206,8 @@ void AudioEngine::PerformFFT(std::vector<float>& samples) {
 
     fft(complexSamples);
 
-    // Update Data
-    // std::lock_guard<std::mutex> lock(m_mutex); // Optional: if strict thread safety needed, but atomic types might suffice for simple vis
+    // Update Data. This runs on the audio thread; the renderer reads snapshots through GetData()
+    std::lock_guard<std::mutex> lock(m_mutex);
 
     // Update History Index
     m_data.historyIndex = (m_data.historyIndex + 1) % 60;

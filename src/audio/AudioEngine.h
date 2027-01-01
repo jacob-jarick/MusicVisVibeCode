@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 #include <mutex>
+#include <condition_variable>
 #include <atomic>
 #include <thread>
 #include <windows.h>
@@ -25,7 +26,7 @@ public:
 
     bool Initialize();
     void Update(); // Called every frame to process data if needed, or data can be updated in background
-    const AudioData& GetData() const { return m_data; }
+    AudioData GetData() const; // Snapshot copy, safe to read while the audio thread updates
 
 private:
     void AudioThread();
@@ -35,7 +36,10 @@ private:
     AudioData m_data;
     std::atomic<bool> m_running;
     std::thread m_audioThread;
-    std::mutex m_mutex;
+    mutable std::mutex m_mutex;  // Guards m_data
+    std::condition_variable m_initCv;
+    bool m_initDone = false;
+    bool m_initOk = false;
     
     // Scaling state
     float m_lastScaleUpdateTime = 0.0f;

@@ -14,10 +14,10 @@ always read from updated Readme.md files and ensure Manifest.md file in same dir
 
 1. Look at the vis Readme.md
 2. Generate Manifest.md
-3. Add Vis to CLI option --vis 
+3. Add Vis to CLI option --vis
 4. Ensure Vis is in Diable Menu
 
-## Building 
+## Building
 
 always rebuild on code updates
 
@@ -74,11 +74,11 @@ Each History array is a circular buffer, latest tracked with index, dont shift e
 - float Scale; a multiplier, NOT a ceiling: Scale = 1 / peak. so SpectrumNormalized = Spectrum * Scale
 - float SpectrumNormalized[256]; **Spectrum** but normalized using **Scale** (clamped to 1.0)
 - float HistoryNormalized[60][256]; **History** but normalized using **Scale**
-- float SpectrumHighestSample[256]; for each frequency (0-255) look at most the 6 most recent values in **HistoryNormalized** and use highest value. 
+- float SpectrumHighestSample[256]; for each frequency (0-255) look at most the 6 most recent values in **HistoryNormalized** and use highest value.
 
-Most Visualizations I expect will only ever need to reference or **SpectrumNormalized** or **SpectrumHighestSample** 
+Most Visualizations I expect will only ever need to reference or **SpectrumNormalized** or **SpectrumHighestSample**
 
-#### Scaling 
+#### Scaling
 
 the code tracks a **peak** (the loudest bin) and hands out its reciprocal as **Scale**, so the loudest bin lands on 1.0
 
@@ -103,7 +103,7 @@ if (currentPeak < 0.667f) currentPeak = 0.667f;
 
 ## Visualization Engine
 
-each visualization will have its own directory 
+each visualization will have its own directory
 
 ```
 C:\git\MusicVisVibeCode\Manifest\Visualizations\Spectrum
@@ -112,7 +112,7 @@ C:\git\MusicVisVibeCode\Manifest\Visualizations\Spectrum
 In that directory will be
 
 - Readme.md: my high level, used to generate Manifest.md
-- Manifest.md: agents refined specs which it derive from the vis Readme.md which I will review when needed and agent will use to create the vis. 
+- Manifest.md: agents refined specs which it derive from the vis Readme.md which I will review when needed and agent will use to create the vis.
 
 Visualizations will be ordered by name
 
@@ -141,7 +141,7 @@ Current Vis:
 x - example binding
 ```
 
-(this is not in the code yet - the help overlay only lists the global keys, the per vis keys show up on the info screen instead)
+(this is how it works now - the help overlay lists the global keys, then a blank line, `Current Vis (<name>):` and the vis keys)
 
 - h: shows all keyboard shortcuts as an overlay (closes info / disable menu; the clock hides itself while help is open)
 - i: info, current visualization name and index, current **Scale** Value, FPS (closes help / disable menu)
@@ -153,7 +153,7 @@ x - example binding
 - f: toggle fullescreen
 - b: change background randomly, but ensure we dont use the current one again. (dont go to black)
 - [: previous background (wrap dir listing)
-- ]: next backhround (wrap dir listing) 
+- ]: next backhround (wrap dir listing)
 - d: Bring up disable menu, shows list of current visualizations with number next to them. pressing its number toggles enabled/disabled. THis will remove the vis from the selection and rotation. press d again to close it
 - x: reset all settings to defaults
 - esc: quit
@@ -170,7 +170,7 @@ config should store all main and visulization settings.
 
 Single resizable window
 
-starts with first available 
+starts with first available
 
 # OSD Notes
 

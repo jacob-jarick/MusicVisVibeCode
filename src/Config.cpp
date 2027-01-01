@@ -193,10 +193,10 @@ void Config::Reset() {
 
     lfScrollSpeed = 5;
     lfFadeRate = 0.005f;
-    lfMirrorMode = 0;
+    lfMirrorMode = 1;
 
     s2DecayRate = 5.0f;
-    s2MirrorMode = 0;
+    s2MirrorMode = 1;
 
     circleRotationSpeed = 0.1f;
     circleFadeRate = 1.0f;

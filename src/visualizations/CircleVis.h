@@ -36,4 +36,5 @@ private:
     ID3D11Texture2D* m_tempTexture = nullptr;
     ID3D11ShaderResourceView* m_tempSRV = nullptr;
     ID3D11RenderTargetView* m_tempRTV = nullptr;
+    ID3D11PixelShader* m_feedbackShader = nullptr;  // Zoom + fade + blur pass over the history texture
 };

@@ -111,11 +111,15 @@ void SpectrumVis::Update(float deltaTime, const AudioData& audioData, bool useNo
 }
 
 void SpectrumVis::HandleInput(WPARAM key) {
-    // No specific controls for Spectrum visualization
+    if (key == VK_OEM_MINUS || key == VK_SUBTRACT) {
+        m_decayRate = std::max(0.1f, m_decayRate - 0.5f);  // Min 0.1 segments/second
+    } else if (key == VK_OEM_PLUS || key == VK_ADD) {
+        m_decayRate = std::min(20.0f, m_decayRate + 0.5f);  // Max 20 segments/second
+    }
 }
 
 std::string SpectrumVis::GetHelpText() const {
-    return ""; // No specific controls
+    return "-/=: Adjust Decay";
 }
 
 void SpectrumVis::ResetToDefaults() {

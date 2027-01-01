@@ -52,19 +52,19 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 ### Mirror Modes
 - `M`: Cycle through mirroring modes (None -> Bass at Edges -> Bass in Center -> None):
   1. **No Mirror**: Single full-width spectrum
-  2. **Bass at Edges**: Mirror at center, bass frequencies at screen edges
+  2. **Bass at Edges** (Default): Mirror at center, bass frequencies at screen edges
      - Left half: Normal spectrum
      - Right half: Flipped spectrum (mirrored)
   3. **Bass in Center**: Mirror at edges, bass frequencies at screen center
      - Left half: Flipped spectrum
      - Right half: Normal spectrum
-- Persisted as `s2MirrorMode` (0 = None, 1 = Bass at Edges, 2 = Bass in Center). The class default is `BassEdges`, but `Config::s2MirrorMode` defaults to 0 and `LoadState` applies it, so a fresh config starts on None. (Readme asks for Bass at Edges as the default - mismatch, decision pending.)
+- Persisted as `s2MirrorMode` (0 = None, 1 = Bass at Edges, 2 = Bass in Center). Default `1` (Bass at Edges) - both the class default and `Config::s2MirrorMode` / `Config::Reset`.
 
 ## Info Display Requirements
 
 When Info Overlay is shown, display:
 - Current decay rate (segments per second)
-- Current mirroring mode as the code prints it: `None`, `Horizontal` or `Vertical` (order 0 = None, 1 = Bass at Edges, 2 = Bass in Center)
+- Current mirroring mode as the code prints it: `None`, `Bass at Edges` or `Bass in Center` (order 0 = None, 1 = Bass at Edges, 2 = Bass in Center)
 
 ## Technical Implementation Notes
 

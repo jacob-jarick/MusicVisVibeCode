@@ -1,6 +1,6 @@
 # about
 
-Inspired by one of the milkdrop vis from winamp 
+Inspired by one of the milkdrop vis from winamp
 
 # controls
 
@@ -9,8 +9,8 @@ Inspired by one of the milkdrop vis from winamp
 - m: rotate through mirroring of spectrum
   - No mirror
   - Mirror with bass at edge of screen. left side = Spectrum, Right = Flipped spectrum. This would be the default
-  - Alt Mirror with bass in centre, Left side = flipped spectrum, right side = Spectrum 
- 
+  - Alt Mirror with bass in centre, Left side = flipped spectrum, right side = Spectrum
+
 # Design
 
 Supports Backgound

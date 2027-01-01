@@ -2,7 +2,7 @@
 
 Inspired by one of the milkdrop vis from winamp.
 
-A Circle made from mirrored Spectrum line analyser (see linefader for line example), 
+A Circle made from mirrored Spectrum line analyser (see linefader for line example),
 
 Circle in the center of the screen.
 
@@ -16,10 +16,10 @@ Circle will slowly rotate
 - -/=: decrease/ increase zoomout percentage, Max 5%, min 0% (off) increments of 0.05%, default 1%
 - ;/': decrease/ increase blur percentage, Max 10%, min 0% (off) increments of 0.05%, default 1%
 - k/l: change rotation degrees amount, Min -1.5 degrees, max 1.5 degrees, (0 degrees = stop rotation), increments 0.1 degrees, default 0.1 degrees.
-- m: cycle peaks between inside of circle and outside and both 
+- m: cycle peaks between inside of circle and outside and both
 - z: toggle zoom out / zoom in (default zoom in)
 - p: toggle "fill in line" and "line no fill" (default no fill)
- 
+
 # Design
 
 Supports Backgound
@@ -36,7 +36,7 @@ use a Texture Feedback Loop in DirectX for zoomout & fade (or most efficient alt
 
 Update will follow this pattern.
 
-- take entire screen (excluding background) 
+- take entire screen (excluding background)
 - fade by fade percentage
 - blur by blur percentage
 - zoomout by zoomout percentage (take entire scene minus bg, and do a centered zoom out)

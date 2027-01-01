@@ -258,6 +258,9 @@ bool Renderer::Initialize(HINSTANCE hInstance, int width, int height, int startV
     }
 
     ShowWindow(m_hwnd, SW_SHOWDEFAULT);
+    if (m_isFullscreen && m_swapChain) {
+        m_swapChain->SetFullscreenState(TRUE, NULL);
+    }
     return true;
 }
 
@@ -383,7 +386,7 @@ void Renderer::Render() {
     }
 
     // Update current visualization
-    const AudioData& audioData = m_audioEngine.GetData();
+    AudioData audioData = m_audioEngine.GetData();
     int visIndex = (int)m_currentVis;
     if (visIndex >= 0 && visIndex < Config::VIS_COUNT && m_visualizations[visIndex]) {
         m_visualizations[visIndex]->Update(deltaTime, audioData, m_useNormalized,
@@ -537,16 +540,30 @@ void Renderer::UpdateTextTexture(const std::string& text, bool rightAlign) {
         DeleteObject(hBlackBrush);
 
         // 2. Setup Font (slightly smaller to fit more text)
-        HFONT hFont = CreateFont(48, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Comic Sans MS");
+        int fontHeight = 48;
+        HFONT hFont = CreateFont(fontHeight, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Comic Sans MS");
         SelectObject(hdc, hFont);
 
         // 3. Measure Text
         RECT textRect = {0, 0, 1024, 1024};
         DrawText(hdc, text.c_str(), -1, &textRect, DT_CALCRECT | DT_WORDBREAK);
+        int textHeight = textRect.bottom - textRect.top;
+
+        // Long overlays (help plus the vis key list) get a smaller font instead of being clipped
+        if (textHeight > 1004) {
+            fontHeight = (int)(fontHeight * 1004.0f / (float)textHeight);
+            if (fontHeight < 16) fontHeight = 16;
+            HFONT hBigFont = hFont;
+            hFont = CreateFont(fontHeight, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Comic Sans MS");
+            SelectObject(hdc, hFont);
+            DeleteObject(hBigFont);
+            textRect = {0, 0, 1024, 1024};
+            DrawText(hdc, text.c_str(), -1, &textRect, DT_CALCRECT | DT_WORDBREAK);
+        }
         
         // 4. Calculate Box Size (25% wider and taller to ensure no cutoff)
         int textWidth = textRect.right - textRect.left;
-        int textHeight = textRect.bottom - textRect.top;
+        textHeight = textRect.bottom - textRect.top;
         int boxWidth = (int)(textWidth * 1.25f);
         int boxHeight = (int)(textHeight * 1.25f);
         
@@ -626,16 +643,25 @@ void Renderer::RenderOSD() {
                   "1-5: Jump to Vis\n"
                   "Left/Right: Change Vis\n"
                   "R: Random Vis\n"
-                  "ESC: Quit\n\n"
-                  "Press I to see current\n"
-                  "visualization settings";
+                  "ESC: Quit";
+
+        // Each visualization supplies its own key list (blank line, then the vis controls)
+        int visIndex = (int)m_currentVis;
+        if (visIndex >= 0 && visIndex < Config::VIS_COUNT && m_visualizations[visIndex]) {
+            std::string visHelp = m_visualizations[visIndex]->GetHelpText();
+            if (!visHelp.empty()) {
+                osdText += "\n\nCurrent Vis (" + GetVisualizationName(visIndex) + "):\n";
+                osdText += visHelp;
+            }
+        }
     } else if (m_showInfo) {
         std::stringstream ss;
         ss << std::fixed << std::setprecision(2);
         ss << "INFO: " << GetVisualizationName((int)m_currentVis) << "\n\n";
         ss << "FPS: " << m_fps << "\n";
-        ss << "Audio Scale: " << m_audioEngine.GetData().Scale << "\n";
-        ss << "Playing: " << (m_audioEngine.GetData().playing ? "Yes" : "No") << "\n\n";
+        AudioData audioData = m_audioEngine.GetData();
+        ss << "Audio Scale: " << audioData.Scale << "\n";
+        ss << "Playing: " << (audioData.playing ? "Yes" : "No") << "\n\n";
         
         // Show visualization-specific settings and controls
         if (m_currentVis == Visualization::Spectrum) {
@@ -648,14 +674,14 @@ void Renderer::RenderOSD() {
             ss << "  -/=: Adjust Speed\n";
             ss << "Fade Rate: " << (m_config.lfFadeRate * 100.0f) << "%\n";
             ss << "  ,/.: Adjust Fade\n";
-            const char* mirrorModes[] = {"None", "Horizontal", "Vertical"};
+            const char* mirrorModes[] = {"None", "Bass at Edges", "Bass in Center"};
             ss << "Mirror: " << mirrorModes[m_config.lfMirrorMode] << "\n";
             ss << "  M: Cycle Mirror\n";
         } else if (m_currentVis == Visualization::Spectrum2) {
             ss << "SETTINGS:\n";
             ss << "Decay Rate: " << m_config.s2DecayRate << "\n";
             ss << "  -/=: Adjust Decay\n";
-            const char* mirrorModes[] = {"None", "Horizontal", "Vertical"};
+            const char* mirrorModes[] = {"None", "Bass at Edges", "Bass in Center"};
             ss << "Mirror: " << mirrorModes[m_config.s2MirrorMode] << "\n";
             ss << "  M: Cycle Mirror\n";
         } else if (m_currentVis == Visualization::Circle) {
@@ -970,7 +996,11 @@ int Renderer::GetNextEnabledVis(int currentVis, bool forward) {
 
 void Renderer::LoadConfigIntoState() {
     m_useNormalized = m_config.useNormalized;
-    m_isFullscreen = m_isFullscreen;
+    m_isFullscreen = m_config.isFullscreen;
+    // Apply the window mode now; Initialize() has to re-apply it because the window is not shown yet there
+    if (m_swapChain && IsWindowVisible(m_hwnd)) {
+        m_swapChain->SetFullscreenState(m_isFullscreen, NULL);
+    }
     m_showBackground = m_config.showBackground;
     m_showClock = m_config.clockEnabled;
     m_currentBgIndex = m_config.currentBgIndex;

@@ -8,7 +8,7 @@ Simple 16-bar horizontal spectrum analyzer with decaying peaks.
 - **Segments**: 16 segments per bar.
 - **Transparency**: Segments should be semi-transparent (50% alpha). Peak indicators also use 50% transparency.
 - **Colors**: Gradient from Green (low) -> Yellow -> Orange -> Red (high).
-- **Spacing**: 
+- **Spacing**:
   - Horizontal gap of 1 segment between bars (implied, or just visual separation).
   - 1 segment gap between top of bar and peak indicator.
 - **Peak Behavior**:
@@ -24,6 +24,7 @@ Simple 16-bar horizontal spectrum analyzer with decaying peaks.
 - Each bar uses the highest value from its corresponding bucket.
 
 ## Controls
-- No working visualization-specific keys: `SpectrumVis::HandleInput` is empty and `GetHelpText()` returns an empty string.
-- Known gap: the Info overlay prints `Decay Rate: 5` and `-/=: Adjust Decay`, but `-`/`=` are not handled yet. The decay value (default 5 segments/second) lives in the config as `spectrumDecayRate`.
+- `-`: Decrease peak decay speed (step 0.5, floor 0.1 segments/second)
+- `=`: Increase peak decay speed (step 0.5, ceiling 20 segments/second)
+- Decay rate is persisted as `spectrumDecayRate` (default 5 segments/second).
 - `B` is the global random-background key, not a Spectrum key.

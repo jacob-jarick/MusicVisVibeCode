@@ -48,11 +48,11 @@ Sky should have slow starfield animation.
 
 ## Land
 
-### Hills 
+### Hills
 
 Uses Mirroed spectrum to generate "hills" on either side of a "road" in the middle of the screen.
 
-The Hills will be 3d flurorescent blue made of a evenly spaced grid. 
+The Hills will be 3d flurorescent blue made of a evenly spaced grid.
 
 - every 0.25 seconds a new horizontal line will be added to the front of the hills. this line will be made from the highest value seen in the spectrum. Increasing scroll speed reduces sampling time for horizontal line and decreasing scroll speed will increase sample time. Suggest min sample size of 0.1 seconds and max of 0.5 seconds.
 - The grid peaks an lows of the latest line will connect to the previously added horizontal line.
@@ -60,6 +60,6 @@ The Hills will be 3d flurorescent blue made of a evenly spaced grid.
 - the hills peaks will move back so that each new horizonatal line appears smoothly, this will help generate a scrolling effect.
 - the oldest horizontal line for the hills will be at the horizon line.
 - the newsest horizontal line for the hills will be at the bottom of the screen.
-- Hills will be a solid 3d mesh object so new peaks closer to the viewer will obscure view for older if higher. 
+- Hills will be a solid 3d mesh object so new peaks closer to the viewer will obscure view for older if higher.
 
 

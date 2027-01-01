@@ -36,6 +36,8 @@ The engine must expose a struct/class with the following accessible data:
 - `float HistoryNormalized[60][256]`: `History` values normalized by `Scale`.
 - `float SpectrumHighestSample[256]`: For each frequency bin, the maximum value from the last 6 frames of `HistoryNormalized`.
 
+**Threading**: The capture thread updates `AudioData` under a mutex; `GetData()` returns a copy taken under that lock. `Initialize()` waits for the capture thread's WASAPI setup and returns false if it failed.
+
 **Scaling Logic (AGC)** — as implemented in `src/audio/AudioEngine.cpp` (`PerformFFT`):
 - The engine tracks a **peak** (`peak = 1 / Scale`, recovered from `Scale` each frame) and exposes its reciprocal as `Scale`. Normalization is `SpectrumNormalized = clamp(Spectrum * Scale, 0, 1)`.
 - **Expansion (Immediate)**: If the frame's maximum raw `Spectrum` value exceeds `peak`, `peak` snaps to that value immediately.
@@ -78,7 +80,8 @@ There is no `N` key: normalized vs raw is not toggleable, `useNormalized` is rea
 ## OSD (On-Screen Display)
 - **Position**: Top Right.
 - **Style**: Slightly tinted transparent box behind text for readability.
-- **Help Menu**: Displays the global keyboard shortcuts (global keys only - `BaseVisualization::GetHelpText()` exists but is not shown here).
+- **Help Menu**: Displays the global keyboard shortcuts, then a blank line and `Current Vis (<Name>):` followed by the visualization's keys from `BaseVisualization::GetHelpText()`.
+- **Text fitting**: overlays that would be taller than the 1024px texture shrink the font instead of clipping (48px by default, down to 16px).
 - **Info Overlay**: Displays the current visualization name, FPS, Audio Scale and Playing state, then the current visualization's settings and keys.
 - **Clock**: Digital style clock.
   - **Font**: Large (1/16 of screen height), bold Consolas.

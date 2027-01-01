@@ -20,7 +20,7 @@ A scrolling spectrum visualization inspired by Milkdrop visualizations from Wina
 Three mirroring modes, cycled via the 'M' key:
 
 1. **No Mirror**: Single spectrum drawn across full width
-2. **Mirror - Bass at Edges**: 
+2. **Mirror - Bass at Edges** (Default):
    - Left half: Normal spectrum (bass on left edge)
    - Right half: Flipped spectrum (bass on right edge)
    - Creates symmetry with bass at screen edges
@@ -28,7 +28,7 @@ Three mirroring modes, cycled via the 'M' key:
    - Left half: Flipped spectrum (bass in center)
    - Right half: Normal spectrum (bass in center)
    - Creates symmetry with bass in screen center
-- Persisted as `lfMirrorMode` (0 = None, 1 = Bass at Edges, 2 = Bass in Center). The class default is `BassEdges`, but `Config::lfMirrorMode` defaults to 0 and `LoadState` applies it, so a fresh config starts on None. (Readme asks for Bass at Edges as the default - mismatch, decision pending.)
+- Persisted as `lfMirrorMode` (0 = None, 1 = Bass at Edges, 2 = Bass in Center). Default `1` (Bass at Edges) - both the class default and `Config::lfMirrorMode` / `Config::Reset`.
 
 ### Background Support
 Yes - visualization supports background images as per global specification.
@@ -47,7 +47,7 @@ Yes - visualization supports background images as per global specification.
 - Default: 0.50% per frame
 - Increment: 0.05%
 
-**Scroll Speed Range**: 
+**Scroll Speed Range**:
 - Minimum: 1 pixel per frame
 - Maximum: 50 pixels per frame
 - Default: 5 pixels per frame
@@ -57,7 +57,7 @@ Yes - visualization supports background images as per global specification.
 When Info Overlay is shown, display:
 - Current scroll speed (in pixels)
 - Current fade rate (as percentage)
-- Current mirroring mode as the code prints it: `None`, `Horizontal` or `Vertical` (order 0 = None, 1 = Bass at Edges, 2 = Bass in Center)
+- Current mirroring mode as the code prints it: `None`, `Bass at Edges` or `Bass in Center` (order 0 = None, 1 = Bass at Edges, 2 = Bass in Center)
 
 ## Technical Implementation Notes
 

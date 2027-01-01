@@ -23,7 +23,7 @@ A circular spectrum visualization inspired by Milkdrop from Winamp. Features a r
 - Use DirectX Texture Feedback Loop (or most efficient alternative)
 - Rotate the circle geometry, not the texture
 - Background rendering independent from effects chain
-- **Known gap:** blur is not implemented. `CircleVis::Update` never applies `m_blurRate`; the feedback pass only does fade and zoom (the value is still adjustable with `;`/`'`, persisted and shown in the Info overlay).
+- Blur: the feedback pass runs a 3x3 box blur over the sampled history and mixes it in by `m_blurRate / 100` per frame, so the softness accumulates frame over frame like the fade does. 0% is off (mix 0, the sample is used untouched).
 
 ## Audio Data
 - **Primary Source**: SpectrumNormalized[256] or SpectrumHighestSample[256]
@@ -62,7 +62,7 @@ When info screen is active (key `i`), display:
 All visualization-specific settings are saved to and loaded from the user config file as:
 - `circleFadeRate` (float, 0.0-5.0, default 1.0)
 - `circleZoomRate` (float, 0.0-5.0, default 1.0)
-- `circleBlurRate` (float, 0.0-10.0, default 1.0) - stored and shown in Info, but see the blur gap above
+- `circleBlurRate` (float, 0.0-10.0, default 1.0)
 - `circleRotationSpeed` (float, -1.5 to 1.5, default 0.1)
 - `circlePeakMode` (int, 0 = Inside, 1 = Outside, 2 = Both, default 0)
 - `circleZoomOut` (bool, default false = zoom in)

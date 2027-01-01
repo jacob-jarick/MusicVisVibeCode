@@ -24,13 +24,13 @@ Use highest value from each bucket to set each vu bar.
 
 # Controls
 
-- **-**: reduce peak decay speed 
+- **-**: reduce peak decay speed
 - **=**: increase peak decay speed
 
 - **m**: rotate through mirroring of spectrum
   - No mirror
   - Mirror with bass at edge of screen. left side = Spectrum, Right = Flipped spectrum. This would be the default
-  - Alt Mirror with bass in centre, Left side = flipped spectrum, right side = Spectrum 
+  - Alt Mirror with bass in centre, Left side = flipped spectrum, right side = Spectrum
 
 # Background
 
