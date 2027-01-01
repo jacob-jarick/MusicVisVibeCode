@@ -2,34 +2,29 @@
 
 ## Description
 
-A 2D side-scrolling physics toy inspired by "Line Rider" and "Hill Climb Racing." The terrain is a literal, rolling manifestation of the song's bass history. A small, physics-controlled buggy attempts to navigate this "Bass-scape," catching air on drops and struggling on climbs.
+A 2D side-scrolling physics toy inspired by "Line Rider" and "Hill Climb Racing. 
+The line riders hills should scroll from right to left.
 
-### 1. The Terrain (The "Bass-scape")
+A small buggy sitting usually in the middle of the screen slows down and speeds up to climb peaks. catching air (physics as applicable).
 
-* **Generation**: The terrain is a single continuous line generated from the **lowest frequency bin** (Bass) of `SpectrumNormalized[0]`.
-* **Movement**:
-* The terrain "stamps" the current bass value on the far right edge of the screen.
-* It scrolls to the left at a constant speed (controlled by `m_cv2Speed` or equivalent).
+### 1. The Terrain
 
-
-* **Immutability**: Once a point on the line is created, its height must never change. It is a historical record of the bass moving through space.
-* **Visuals**: A thick, soft pastel stroke with a solid color fill below it to create the look of rolling hills.
+- The terrain is rolling manifestation of the song's percieved loudness. 
+- The terrain sets the new line point (according to percieved loudness) on the far right edge of the screen.
+- Once a point on the line is created, its height must never change. it simply scrolls to the left until off the screen.
+- rolling hills + simple buggy, cycling day and night (full day cycle in ~3 min).
 
 ### 2. The Vehicle (The "Buggy")
 
-* **Aesthetic**: A simple, 2D lo-fi buggy (box body with two circular wheels).
-* **Physics Logic**:
-* **Gravity**: The vehicle is constantly affected by gravity.
-* **Collision**: The terrain line acts as a solid boundary. Wheels should "rest" on the line.
-* **Air-Time**: If the terrain drops faster than gravity pulls the car, the car catches "air."
+- 2D arcadeish buggy.
+- The vehicle is constantly affected by gravity.
+* If the terrain drops faster than gravity pulls the car, the car catches "air."
 
 
 * **AI Driver Behavior**:
 * **Overshooting**: On downward slopes, the car gains speed and drifts toward the **right** side of the screen.
-* **Lagging**: On steep upward climbs, the car loses momentum and drifts toward the **left** side of the screen.
-* **Spring Force**: A subtle "rubber-band" force should always try to pull the car back toward the horizontal center.
-
-
+* **Lagging**: On steep upward climbs, the car loses momentum and drifts toward the **left** side of the screen. Car should show "straining / effort" use exhaust smoke to indicate and car front should lift slightly while back hunches like a car with shitty suspension being floored.
+* car should accelerate or decelerate to keep roughly in the middle, the struggle is the charm.
 
 ### 3. Safety & Respawning
 
@@ -38,21 +33,10 @@ A 2D side-scrolling physics toy inspired by "Line Rider" and "Hill Climb Racing.
 
 ### 4. Aesthetics (Soft Pastel / Kawaii)
 
-* **Theme**: High-brightness, low-saturation pastel colors.
-* **Background**: Soft Cream or Mint Green.
-* **Terrain**: Pale Peach or Lavender.
-* **Vehicle**: Sky Blue or Soft Pink.
+ideally we cycle through various palettes for a simple arcadish game asthetic.
 
 ## Controls
 
-* **- / =**: Decrease/Increase the terrain scroll speed.
-* **R**: Manually trigger a "Sky Respawn" (drops car from the center top).
-* **S**: Toggle "Stunt Mode" (multiplies gravity and bounce for more chaotic air-time).
-
----
-
-### Implementation Notes for the Agent
-
-* Use a `std::deque<float>` to store the terrain heights to ensure "Snap-and-Forget" immutability as the line scrolls.
-* For the car physics, calculate the slope between the two points on the terrain directly beneath the wheels to determine the car's rotation (angle).
-* Use `deltaTime` for all physics and scrolling to ensure consistent behavior across different frame rates.
+* `-` / `=`: Decrease/Increase the terrain scroll speed.
+* `R`: Manually trigger a "Sky Respawn" (drops car from the center top).
+* `spacebar`: DO A JUMP
