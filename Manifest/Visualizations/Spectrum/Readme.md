@@ -22,10 +22,10 @@ Use highest value from each bucket to set each vu bar.
 
 # Controls
 
-- **-**: reduce peak decay speed 
-- **=**: increase peak decay speed
+- **-**: reduce peak decay speed (not wired up yet - the info screen shows the key but nothing handles it)
+- **=**: increase peak decay speed (same)
 
 # Background
 
-Default: Black
+Default: random image (the app always loads one on startup)
 

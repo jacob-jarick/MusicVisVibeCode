@@ -23,6 +23,7 @@ A circular spectrum visualization inspired by Milkdrop from Winamp. Features a r
 - Use DirectX Texture Feedback Loop (or most efficient alternative)
 - Rotate the circle geometry, not the texture
 - Background rendering independent from effects chain
+- **Known gap:** blur is not implemented. `CircleVis::Update` never applies `m_blurRate`; the feedback pass only does fade and zoom (the value is still adjustable with `;`/`'`, persisted and shown in the Info overlay).
 
 ## Audio Data
 - **Primary Source**: SpectrumNormalized[256] or SpectrumHighestSample[256]
@@ -41,25 +42,31 @@ Inherits all main controls from parent application
 | `-` / `=` | Decrease/Increase zoom-out % | 0-5% | 0.05% | 1% |
 | `;` / `'` | Decrease/Increase blur % | 0-10% | 0.05% | 1% |
 | `k` / `l` | Decrease/Increase rotation speed | -1.5° to 1.5° | 0.1° | 0.1° |
-| `m` | Toggle peaks inside/outside circle | N/A | N/A | Inside |
+| `m` | Cycle peaks: Inside -> Outside -> Both | N/A | N/A | Inside |
+| `z` | Toggle zoom direction (In / Out) | N/A | N/A | In |
+| `p` | Toggle fill mode (line / filled) | N/A | N/A | Line |
 
 Note: 0 degrees = no rotation
 
 ## Info Screen Display
 When info screen is active (key `i`), display:
-- Peaks mode: "Inside" or "Outside"
+- Peaks mode: "Inside", "Outside" or "Both"
 - Fade percentage: "Fade: X.XX%"
-- Zoom-out percentage: "Zoom: X.XX%"
+- Zoom percentage: "Zoom: X.XX%"
 - Blur percentage: "Blur: X.XX%"
 - Rotation speed: "Rotation: X.X°"
+- Zoom direction: "In" or "Out"
+- Fill mode: "On" or "Off"
 
 ## Configuration Persistence
-All visualization-specific settings should be saved to and loaded from user config file:
-- fade_percentage (float, 0.0-5.0)
-- zoomout_percentage (float, 0.0-5.0)
-- blur_percentage (float, 0.0-10.0)
-- rotation_speed (float, -1.5 to 1.5)
-- peaks_inside (bool)
+All visualization-specific settings are saved to and loaded from the user config file as:
+- `circleFadeRate` (float, 0.0-5.0, default 1.0)
+- `circleZoomRate` (float, 0.0-5.0, default 1.0)
+- `circleBlurRate` (float, 0.0-10.0, default 1.0) - stored and shown in Info, but see the blur gap above
+- `circleRotationSpeed` (float, -1.5 to 1.5, default 0.1)
+- `circlePeakMode` (int, 0 = Inside, 1 = Outside, 2 = Both, default 0)
+- `circleZoomOut` (bool, default false = zoom in)
+- `circleFillMode` (bool, default false = line only)
 
 ## Technical Requirements
 
@@ -81,7 +88,7 @@ All visualization-specific settings should be saved to and loaded from user conf
 - Follow existing visualization interface pattern
 
 ## Code Organization
-- Header: `src/visualizations/Circle.h`
-- Implementation: `src/visualizations/Circle.cpp`
+- Header: `src/visualizations/CircleVis.h`
+- Implementation: `src/visualizations/CircleVis.cpp`
 - Inherits from base Visualization class
 - Implements all required virtual methods

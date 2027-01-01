@@ -21,9 +21,11 @@ always read from updated Readme.md files and ensure Manifest.md file in same dir
 
 always rebuild on code updates
 
-always use CMake found here "C:\Program Files\CMake\bin;" 
+always call cmake by full path: "C:\Program Files\CMake\bin\cmake.exe"
 
-never use cmake or any tools under "C:\Strawberry"
+never run bare `cmake`: C:\Strawberry\c\bin comes first on the PATH and has strawberry perl's own older cmake (3.29.2) in it, so a bare `cmake` picks that one up and the build goes wrong
+
+strawberry's g++ and mingw32-make (also in C:\Strawberry\c\bin) are fine to use - they are the only compiler/make on this machine and the existing build folder already uses them. it is only strawberry's cmake that is banned
 
 ## testing
 
@@ -58,7 +60,7 @@ Display: DirectX
 
 ### Audio Analyzing Engine
 
-Samples audio 60 times a second
+Samples audio about 94 times a second (one fft per 512 samples at 48k)
 
 Parent Process/ co-process, starts first. Should have a simple console for debug info.
 
@@ -66,42 +68,38 @@ exposes an extremely simple set of structs visualisers can call for.
 
 Each History array is a circular buffer, latest tracked with index, dont shift each item but instead use an index to know where to start in the array.
 
-- boolean playing; simply shows if any audio playback is detected. useful for short circuiting further work by visualizer.
-- float Spectrum[256]; an array of the spectrum values with values from 0-1 only
+- boolean playing; true when the last captured audio packet had sound in it, false when windows flags the packet as silent. there is no 3 second timer - when nothing is playing windows stops sending packets, so playing and the spectrum just hold their last values. (outrun works around this by treating 0.2s of no new data as silence)
+- float Spectrum[256]; the spectrum values. these are NOT 0-1, they are sqrt of the fft bin and can go above 1
 - float History[60][256]; the last 60 values of "Spectrum" 0 History[0] being most recent, History[60] being oldest
-- float Scale; value: 0-1 tracks volume scale to allow normalizing Spectrum
-- float SpectrumNormalized[256]; **Spectrum** but normalized using **Scale**
+- float Scale; a multiplier, NOT a ceiling: Scale = 1 / peak. so SpectrumNormalized = Spectrum * Scale
+- float SpectrumNormalized[256]; **Spectrum** but normalized using **Scale** (clamped to 1.0)
 - float HistoryNormalized[60][256]; **History** but normalized using **Scale**
 - float SpectrumHighestSample[256]; for each frequency (0-255) look at most the 6 most recent values in **HistoryNormalized** and use highest value. 
 
 Most Visualizations I expect will only ever need to reference or **SpectrumNormalized** or **SpectrumHighestSample** 
 
-if no audio for last 3 seconds set **playing**=false, if audio set **playing**=true
-
 #### Scaling 
 
-"Dynamic Scaling (AGC) Logic: The Scale variable acts as the global normalization ceiling for all spectrum data.
+the code tracks a **peak** (the loudest bin) and hands out its reciprocal as **Scale**, so the loudest bin lands on 1.0
 
 **Expansion (Immediate):**
 
-On every audio update, if any value in the raw Spectrum array exceeds the current Scale, immediately set Scale to that new peak value. This prevents clipping.
+on every fft update, if the loudest value in the raw Spectrum is above the tracked peak, snap the peak straight to it
 
 **Contraction (Gradual):**
 
-If the maximum value of the current Spectrum is less than the current Scale, reduce Scale by 5% per second (calculated using DeltaTime). This ensures that during quiet passages, the sensitivity increases until the bars fill the screen again.
-
-**Floor:**
-
-Define a MIN_SCALE (e.g., 0.001) to prevent the scale from dropping to zero during absolute silence, which would cause infinite spikes or "noise" flickers."
+otherwise the peak decays 50% per second: peak = peak - peak * 0.50 * dt (dt is the time between fft frames). that is an exponential decay with roughly a 2 second time constant, so quiet passages creep up in sensitivity
 
 **Ceiling:**
 
-set to 1.5x see code notes below
+the peak is never allowed under 0.667, which caps Scale at 1.5
 
 ```c++
 // Cap Scale at 1.5 (which means minimum peak of 1.0/1.5 = 0.667)
 if (currentPeak < 0.667f) currentPeak = 0.667f;
 ```
+
+**Floor:** the code has no floor right now - for loud input Scale gets very small and normalised values clamp at 1.0
 
 ## Visualization Engine
 
@@ -143,20 +141,24 @@ Current Vis:
 x - example binding
 ```
 
-- h: shows all keyboard shortcuts as an overlay (hide info screen if showing)
-- 1,2,3,4,5,6,7,8,9,0: go to visualization on index X immediately. If we only have 3 vis numbers 4-0 auto clamp to 3. 0 is treated as 10. if more than 10 visualizations we still only map the first 10. Arrow keys can be used to select the next.
-- left arrow: previous vis, if none (just started, do nothing), if only 1 vis do nothing.
-- right arrow: next vis, if at last vis, loop back to start. if only 1 vis do nothing.
-- r: select random vis.
-- i: info, current visualization name and index, current **Scale** Value, FPS (hides help screen if showing)
-- n: toggle using normalized or raw values for visualization (TODO remove)
+(this is not in the code yet - the help overlay only lists the global keys, the per vis keys show up on the info screen instead)
+
+- h: shows all keyboard shortcuts as an overlay (closes info / disable menu; the clock hides itself while help is open)
+- i: info, current visualization name and index, current **Scale** Value, FPS (closes help / disable menu)
+- c: show clock (closes help / info / disable menu)
+- 1-5: go to visualization 1-5 immediately, only if that vis is enabled. keys 0 and 6-9 do nothing (there are only 5 vis)
+- left arrow: previous enabled vis (wraps around; does nothing while the disable menu is open)
+- right arrow: next enabled vis (wraps back to start; does nothing while the disable menu is open)
+- r: select random vis, from the enabled ones (does nothing while the disable menu is open)
 - f: toggle fullescreen
 - b: change background randomly, but ensure we dont use the current one again. (dont go to black)
 - [: previous background (wrap dir listing)
 - ]: next backhround (wrap dir listing) 
-- c: show clock
-- d: Bring up disable menu, shows list of current visualizations with number next to them. pressing its number toggles enabled/disabled. THis will remove the vis from the selection and rotation.
-- r: reset all settings to defaults
+- d: Bring up disable menu, shows list of current visualizations with number next to them. pressing its number toggles enabled/disabled. THis will remove the vis from the selection and rotation. press d again to close it
+- x: reset all settings to defaults
+- esc: quit
+
+n was removed - normalized values are always used (useNormalized only comes from the config file)
 
 ## Config
 

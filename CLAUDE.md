@@ -10,7 +10,7 @@ MusicVisVibeCode is a real-time music visualization application built with C++, 
 
 This project uses CMake with MinGW on Windows.
 
-**CRITICAL**: Always use CMake from `C:\Program Files\CMake\bin\` - NEVER use CMake under `C:\Strawberry`.
+**CRITICAL**: Always invoke CMake by its full path, `C:\Program Files\CMake\bin\cmake.exe` (v4.2.1). Never run a bare `cmake`: `C:\Strawberry\c\bin` comes before `C:\Program Files\CMake\bin` on this machine's PATH and contains Strawberry Perl's own, older CMake (3.29.2), so a bare `cmake` picks that one up. Strawberry's `g++` and `mingw32-make` are the MinGW toolchain this project builds with (recorded in `build/CMakeCache.txt`) - only Strawberry's CMake is banned.
 
 ### Build Commands
 
@@ -88,21 +88,21 @@ Test builds using CLI arguments to verify the executable doesn't crash:
 
 The `AudioData` struct is the contract between audio engine and visualizations:
 
-- `bool playing` - Audio detected in last 3 seconds
-- `float Spectrum[256]` - Raw spectrum values (0-1)
+- `bool playing` - True while the last captured WASAPI packet had sound in it (False when the packet is flagged silent). There is no 3-second timer: with nothing playing, loopback sends no packets, so `playing` and the spectrum keep their last values
+- `float Spectrum[256]` - Raw spectrum values, `sqrt(|FFT bin|)` - NOT clamped to 0-1
 - `float History[60][256]` - Circular buffer of last 60 frames
-- `float Scale` - Current AGC ceiling value
-- `float SpectrumNormalized[256]` - Spectrum / Scale
-- `float HistoryNormalized[60][256]` - History / Scale
+- `float Scale` - Normalization **multiplier** (not a ceiling): `Scale = 1.0 / peak`
+- `float SpectrumNormalized[256]` - `Spectrum * Scale` clamped to 1.0
+- `float HistoryNormalized[60][256]` - `SpectrumNormalized` written into the circular buffer
 - `float SpectrumHighestSample[256]` - Max of last 6 frames per bin
 
 **Key Detail**: `History` is a circular buffer using `historyIndex` offset - values are NOT shifted.
 
-**AGC (Automatic Gain Control)**:
-- **Expansion**: If any spectrum value exceeds `Scale`, immediately set `Scale` to that peak
-- **Contraction**: If peak < `Scale`, reduce `Scale` by 5% per second
-- **Floor**: Minimum scale is 0.001
-- **Ceiling**: Maximum scale is 1.5 (enforced by capping peaks to 0.667)
+**AGC (Automatic Gain Control)** (`AudioEngine.cpp`, `PerformFFT`):
+- **Expansion**: If the frame's max raw `Spectrum` exceeds the tracked `peak`, `peak` snaps to it
+- **Contraction**: Otherwise `peak -= peak * 0.50 * dt` (50% per second, ~2s time constant)
+- **Ceiling**: `peak` is clamped to a minimum of 0.667, so `Scale <= 1.5`
+- There is no `MIN_SCALE` floor in the code
 
 ### Config System
 
@@ -137,14 +137,16 @@ The `Manifest/` directory contains specification files used to guide AI agents:
 
 Global (defined in `Manifest/Manifest.md`):
 - `H` - Toggle help overlay
-- `I` - Toggle info overlay (FPS, scale, vis name)
+- `I` - Toggle info overlay (vis name, FPS, scale, playing + vis settings)
 - `C` - Toggle clock
+- `D` - Toggle disable menu (number keys toggle a vis on/off, `D` closes)
+- `X` - Reset all settings to defaults
 - `F` - Toggle fullscreen
-- `R` - Random visualization
+- `R` - Random enabled visualization
 - `B` - Random background (from `Backgrounds/`)
 - `[` / `]` - Previous/next background
-- `Left` / `Right` - Previous/next visualization
-- `1-0` - Select visualization 1-10
+- `Left` / `Right` - Previous/next enabled visualization
+- `1-5` - Select visualization 1-5 (only if enabled)
 - `ESC` - Quit
 
 Each visualization can define additional controls shown in help overlay.

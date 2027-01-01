@@ -18,7 +18,7 @@ Segments should be semi transparent, 65% transparency (also decaying peaks shoul
 
 Trim the highest 32 frequencies from Spectrum
 
-then use the remainder over the 28 buckets (4 frequency each).
+then use the remainder over the 28 buckets (8 frequency each) - when mirrored only 14 buckets are used (16 frequency each) and mirrored around the centre
 
 Use highest value from each bucket to set each vu bar.
 

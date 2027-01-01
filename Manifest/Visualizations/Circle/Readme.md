@@ -17,7 +17,7 @@ Circle will slowly rotate
 - ;/': decrease/ increase blur percentage, Max 10%, min 0% (off) increments of 0.05%, default 1%
 - k/l: change rotation degrees amount, Min -1.5 degrees, max 1.5 degrees, (0 degrees = stop rotation), increments 0.1 degrees, default 0.1 degrees.
 - m: cycle peaks between inside of circle and outside and both 
-- z: toggle zoom out / zoom in (default zoom out)
+- z: toggle zoom out / zoom in (default zoom in)
 - p: toggle "fill in line" and "line no fill" (default no fill)
  
 # Design

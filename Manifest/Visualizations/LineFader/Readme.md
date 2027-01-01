@@ -17,7 +17,7 @@ Supports Backgound
 
 info screen should show speed and if mirrored.
 
-Use full spectrum (all 256) to draw a smoothed (moving average, no sharp spikes, just do rolling average of 3)
+Use the spectrum (bins 0-223, the top 32 are dropped) to draw a smoothed (moving average, no sharp spikes, just do rolling average of 3)
 
 Update will follow this pattern.
 

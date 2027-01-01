@@ -16,7 +16,7 @@ Simple 16-bar horizontal spectrum analyzer with decaying peaks.
   - Default decay rate: 5 vertical segments per second (1 segment every 0.2s).
   - **Color**: Red with 50% transparency.
   - **Transparency**: 50% alpha (semi-transparent).
-- **Background**: Black (or Image if loaded).
+- **Background**: Random image from `Backgrounds/` (loaded at startup; there is no per-visualization black default).
 
 ## Data Curation
 - Trims the highest 32 frequency bins from the spectrum (bins 224-255).
@@ -24,6 +24,6 @@ Simple 16-bar horizontal spectrum analyzer with decaying peaks.
 - Each bar uses the highest value from its corresponding bucket.
 
 ## Controls
-- `-`: Decrease peak decay speed.
-- `=`: Increase peak decay speed.
-- `B`: Toggle Background Image (loads random from Backgrounds/).
+- No working visualization-specific keys: `SpectrumVis::HandleInput` is empty and `GetHelpText()` returns an empty string.
+- Known gap: the Info overlay prints `Decay Rate: 5` and `-/=: Adjust Decay`, but `-`/`=` are not handled yet. The decay value (default 5 segments/second) lives in the config as `spectrumDecayRate`.
+- `B` is the global random-background key, not a Spectrum key.

@@ -6,7 +6,7 @@ A scrolling spectrum visualization inspired by Milkdrop visualizations from Wina
 ## Visual Design
 
 ### Data Source
-- Uses full spectrum: all 256 frequency bins
+- Uses bins 0-223 (the top 32 bins are not drawn)
 - Applies smoothing via rolling average of 3 samples to avoid sharp spikes
 
 ### Rendering Behavior
@@ -20,7 +20,7 @@ A scrolling spectrum visualization inspired by Milkdrop visualizations from Wina
 Three mirroring modes, cycled via the 'M' key:
 
 1. **No Mirror**: Single spectrum drawn across full width
-2. **Mirror - Bass at Edges** (Default): 
+2. **Mirror - Bass at Edges**: 
    - Left half: Normal spectrum (bass on left edge)
    - Right half: Flipped spectrum (bass on right edge)
    - Creates symmetry with bass at screen edges
@@ -28,6 +28,7 @@ Three mirroring modes, cycled via the 'M' key:
    - Left half: Flipped spectrum (bass in center)
    - Right half: Normal spectrum (bass in center)
    - Creates symmetry with bass in screen center
+- Persisted as `lfMirrorMode` (0 = None, 1 = Bass at Edges, 2 = Bass in Center). The class default is `BassEdges`, but `Config::lfMirrorMode` defaults to 0 and `LoadState` applies it, so a fresh config starts on None. (Readme asks for Bass at Edges as the default - mismatch, decision pending.)
 
 ### Background Support
 Yes - visualization supports background images as per global specification.
@@ -49,16 +50,14 @@ Yes - visualization supports background images as per global specification.
 **Scroll Speed Range**: 
 - Minimum: 1 pixel per frame
 - Maximum: 50 pixels per frame
+- Default: 5 pixels per frame
 
 ## Info Display Requirements
 
 When Info Overlay is shown, display:
 - Current scroll speed (in pixels)
 - Current fade rate (as percentage)
-- Current mirroring mode:
-  - "No Mirror"
-  - "Mirror: Bass at Edges"
-  - "Mirror: Bass in Center"
+- Current mirroring mode as the code prints it: `None`, `Horizontal` or `Vertical` (order 0 = None, 1 = Bass at Edges, 2 = Bass in Center)
 
 ## Technical Implementation Notes
 
@@ -86,9 +85,9 @@ Handle edge cases (i=0 and i=255) appropriately.
 - Render smoothed spectrum data for visual appeal
 
 ## Data Usage
-- Primary data source: `SpectrumNormalized[256]` or `SpectrumHighestSample[256]`
-- Respect global 'N' key toggle for normalized vs raw values
-- Use `playing` flag to pause/resume visualization updates
+- Primary data source: `SpectrumNormalized[256]`, or the raw `Spectrum[256]` when `useNormalized` is false
+- There is no `N` key: `useNormalized` is read from the config file only
+- `playing` is not used to pause updates today - the bottom line keeps being drawn, silence just gives a flat line
 
 ## Integration
 - Must be registered in visualization list

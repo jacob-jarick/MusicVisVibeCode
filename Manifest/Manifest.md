@@ -4,7 +4,7 @@ This document serves as the primary specification for the AI agent to implement 
 
 ## Agent Notes
 - Always rebuild on code updates.
-- Always use CMake found here: `"C:\Program Files\CMake\bin;"`
+- Always invoke CMake by full path: `"C:\Program Files\CMake\bin\cmake.exe"` (v4.2.1 here). Never run a bare `cmake`: `C:\Strawberry\c\bin` comes first on this machine's PATH and contains Strawberry Perl's own, older CMake (3.29.2), so a bare `cmake` resolves to that one. Strawberry's `g++` and `mingw32-make` are the expected MinGW toolchain here (they are what `build/CMakeCache.txt` records) - only Strawberry's CMake is off limits.
 - Always sync from updated `Readme.md` files to `Manifest.md` files in same directory.
 
 ## Project Overview
@@ -20,7 +20,7 @@ A music visualization application using C++, WASAPI for audio capture, and Direc
 
 ### 1. Audio Analyzing Engine
 **Responsibility**: Capture system audio, process FFT, and expose data to visualizations.
-**Performance**: Sample audio at 60Hz.
+**Performance**: One FFT per 512 captured samples (about 94 Hz at 48 kHz).
 
 **Data Structure**:
 The engine must expose a struct/class with the following accessible data:
@@ -55,25 +55,31 @@ See `Manifest/Visualizations/Spectrum/Manifest.md` for detailed specifications.
 - Do not stretch; scale and crop as necessary.
 
 ## Controls (Global)
-- `H`: Toggle Help Menu (Hides Info/Clock if shown).
-- `I`: Toggle Info Overlay (Hides Help/Clock if shown).
-- `C`: Toggle Clock (Hides Help/Info if shown).
-- `N`: Toggle between Normalized and Raw values (todo remove).
+
+Bindings as implemented in `Renderer::HandleInput` and shown in the in-game menus:
+
+- `H`: Toggle Help overlay. Opening it closes Info and the Disable menu (the clock hides itself while Help is open).
+- `I`: Toggle Info overlay. Opening it closes Help and the Disable menu.
+- `C`: Toggle Clock. Turning it on closes Help, Info and the Disable menu.
+- `D`: Toggle the Disable menu. It lists every visualization as `N: Name [ENABLED|DISABLED]`; number keys toggle enabled/disabled; `D` again closes it. While it is open, Left/Right/R do nothing and the clock is hidden.
+- `X`: Reset all settings to defaults (main config and every visualization).
 - `F`: Toggle Fullscreen.
-- `R`: Select Random Visualization.
-- `B`: Change Background Randomly (ensure new image, do not toggle off).
-- `[`: Previous Background (wrap around).
-- `]`: Next Background (wrap around).
-- `Left Arrow`: Previous Visualization.
-- `Right Arrow`: Next Visualization.
-- `1-0`: Select Visualization 1-10.
+- `R`: Select a random enabled visualization (does nothing while the Disable menu is open).
+- `B`: Load a random background (always a new one; never toggles the background off).
+- `[`: Previous Background (wraps around).
+- `]`: Next Background (wraps around).
+- `Left Arrow`: Previous enabled visualization (wraps around).
+- `Right Arrow`: Next enabled visualization (wraps around).
+- `1`-`5`: Jump to visualization 1-5, only if it is enabled. With the Disable menu open, the same key toggles that visualization. Keys `0` and `6`-`9` have no binding (only 5 visualizations exist).
 - `ESC`: Quit application.
+
+There is no `N` key: normalized vs raw is not toggleable, `useNormalized` is read from the config file only.
 
 ## OSD (On-Screen Display)
 - **Position**: Top Right.
 - **Style**: Slightly tinted transparent box behind text for readability.
-- **Help Menu**: Displays list of keyboard shortcuts.
-- **Info Overlay**: Displays debug info (FPS, Decay Rate, Audio Scale, Playing Status, Current Vis Name).
+- **Help Menu**: Displays the global keyboard shortcuts (global keys only - `BaseVisualization::GetHelpText()` exists but is not shown here).
+- **Info Overlay**: Displays the current visualization name, FPS, Audio Scale and Playing state, then the current visualization's settings and keys.
 - **Clock**: Digital style clock.
   - **Font**: Large (1/16 of screen height), bold Consolas.
   - **Text**: White at 70% opacity, so the visualization shows through the characters.
