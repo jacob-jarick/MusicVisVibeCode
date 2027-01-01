@@ -55,6 +55,7 @@ See `Manifest/Visualizations/Spectrum/Manifest.md` for detailed specifications.
 - Select randomly 1 picture from `Backgrounds/` folder.
 - Image should be smoothly zoomed to fill screen (cover mode), no black bars.
 - Do not stretch; scale and crop as necessary.
+- The build copies `Backgrounds/` next to the executable (POST_BUILD step in `CMakeLists.txt`). The folder is looked up relative to the working directory, so run the exe from the repo root or from `build/`.
 
 ## Controls (Global)
 

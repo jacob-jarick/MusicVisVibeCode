@@ -35,6 +35,8 @@ cp ./build/MusicVisVibeCode.exe ./MusicVisVibeCode.exe
 
 **Note**: Use `taskkill` before rebuilding to ensure the executable isn't locked by a running process.
 
+**Backgrounds**: the build copies `Backgrounds/` next to the executable (POST_BUILD step in `CMakeLists.txt`). The app scans for `Backgrounds` relative to its working directory, so the bundled images are found when the exe is run from the repo root or from `build/`.
+
 ### Testing
 
 Test builds using CLI arguments to verify the executable doesn't crash:
@@ -165,7 +167,7 @@ Visualizations receive these resources in their `Update()` method and write vert
 
 ## Background Images
 
-- Loaded from `Backgrounds/` directory
+- Loaded from `Backgrounds/` directory (copied next to the exe by the build; resolved relative to the working directory)
 - Scaled to cover screen (cropped, not stretched)
 - Selected randomly on startup if available
 - Managed by `Renderer` using GDI+ for image loading

@@ -27,6 +27,8 @@ never run bare `cmake`: C:\Strawberry\c\bin comes first on the PATH and has stra
 
 strawberry's g++ and mingw32-make (also in C:\Strawberry\c\bin) are fine to use - they are the only compiler/make on this machine and the existing build folder already uses them. it is only strawberry's cmake that is banned
 
+the build copies the Backgrounds folder next to the exe (post build step in CMakeLists.txt). the app looks for a "Backgrounds" folder relative to where you run the exe from, so the bundled images are found from both the repo root and build/
+
 ## testing
 
 for testing we have a way (run exe with --help ) to run a specific visualisation.
