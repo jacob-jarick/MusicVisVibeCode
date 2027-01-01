@@ -1,13 +1,22 @@
 # About
 
-This project serves as a fun way for me to use up credits on github copilot and claude. 
-
 I do actual development but I wanted to have some purely vibe coded projects for both recreation and for testing agentic coding.
 
 Please see folder Manifest for actual markdown files used to guide agents.
 
-**Readme.md** will always be my notes.
+**Readme.md** will always be human facing docs, notes, overviews.
 
-**Manifest.md** will be agent notes which the agent will work from.
+**Manifest.md** are plain english specs and tech details.
 
-agent should never update anything under `/Manifiest` directory without direction from the human. that folder is entirely human controlled to prevent agent drift like a backrooms nightmare.
+agents should never update anything under `./Manifiest` directory without explicit permission from the human user.   
+that folder is entirely human controlled to prevent agent drift like a backrooms nightmare (replica fading / copy of a copy degredation).  
+
+Agents should start by reading  `./Manifiest/Readme.md` and `./Manifiest/Manifest.md`
+
+If a `Manifest.md` is not synced from its `Readme.md` in the same directory OR a `Manifest.md`  needs correction, this should be confirmed with the user first and updated BEFORE any coding takes place.
+
+# Goal
+
+The files: 
+
+- `./Readme.md` and contents of `./Manifiest` should allow for full recreation of the project as a subjective benchmark test for models.
