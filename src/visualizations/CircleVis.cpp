@@ -503,11 +503,11 @@ void CircleVis::HandleInput(WPARAM key) {
             if (m_gradient >= count) m_gradient = -1;
         }
     } else if (key == VK_OEM_4) {  // '[' Key
-        // Slower cycle: a full pass through the colours takes longer (up to 5 seconds)
-        m_gradientCycle = std::min(kMaxCycleSeconds, m_gradientCycle + kCycleStepSeconds);
-    } else if (key == VK_OEM_6) {  // ']' Key
-        // Faster cycle: a full pass through the colours takes less time (down to 0.5 seconds)
+        // Shorter cycle time: the colours change faster (down to 0.2 seconds)
         m_gradientCycle = std::max(kMinCycleSeconds, m_gradientCycle - kCycleStepSeconds);
+    } else if (key == VK_OEM_6) {  // ']' Key
+        // Longer cycle time: the colours change slower (up to 5 seconds)
+        m_gradientCycle = std::min(kMaxCycleSeconds, m_gradientCycle + kCycleStepSeconds);
     }
 }
 

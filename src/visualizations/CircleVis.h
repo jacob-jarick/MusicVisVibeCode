@@ -22,10 +22,10 @@ private:
     enum class PeakMode { Inside, Outside, Both };
     
     // Colour cycle time: seconds for one full pass through the colours (a full hue turn for
-    // Rainbow, or one lap of the gradient). '[' and ']' change it in 0.5 second steps.
-    static constexpr float kMinCycleSeconds = 0.5f;
+    // Rainbow, or one lap of the gradient). '[' shortens it and ']' lengthens it in 0.2 second steps.
+    static constexpr float kMinCycleSeconds = 0.2f;
     static constexpr float kMaxCycleSeconds = 5.0f;
-    static constexpr float kCycleStepSeconds = 0.5f;
+    static constexpr float kCycleStepSeconds = 0.2f;
     static constexpr float kDefaultCycleSeconds = 5.0f;
     
     float m_rotation = 0.0f;        // Current rotation angle in degrees
@@ -37,7 +37,7 @@ private:
     bool m_zoomOut = false;         // false = zoom in (default), true = zoom out
     bool m_fillMode = false;        // false = line only (default), true = filled
     float m_colourPhase = 0.0f;     // Colour cycle position (0-1): rainbow hue or gradient position
-    float m_gradientCycle = kDefaultCycleSeconds;  // Seconds for one full colour cycle (0.5-5.0)
+    float m_gradientCycle = kDefaultCycleSeconds;  // Seconds for one full colour cycle (0.2-5.0)
     int m_gradient = -1;            // -1 = Rainbow (default), 0..N-1 = index into gradients.json
     const GradientLibrary* m_gradients = nullptr;
     
