@@ -31,7 +31,7 @@ A gradient can fit the bars in two ways:
 - full height (default): the gradient covers the whole height, so short bars only show the first colours
 - each bar: the gradient is squeezed into each bar, so every bar shows all the colours
 
-The falling peak is always red.
+The falling peak when using a gradient from `gradients.json` should use the colour code set in `peakColor`.
 
 # Controls
 

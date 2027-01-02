@@ -12,6 +12,8 @@ agents should never update anything under `./Manifest` directory without explici
 
 that folder is entirely human controlled to prevent agent drift like a backrooms nightmare (replica fading / copy of a copy degredation).
 
+Agents should ignore `ProjectSummary.md` this is a flattened generated file used share with web chat LLMs etc - its not for the project its for discussing the project outside of agents.
+
 Agents should start by reading  `./Manifest/Readme.md` and `./Manifest/Manifest.md`
 
 If a `Manifest.md` is not synced from its `Readme.md` in the same directory OR a `Manifest.md`  needs correction, this should be confirmed with the user first and updated BEFORE any coding takes place.

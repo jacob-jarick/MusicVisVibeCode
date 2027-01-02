@@ -2,6 +2,7 @@
   "gradients": [
     {
       "name": "Fire",
+      "peakColor": "#FFF3B0",
       "colors": [
         "#3D0000",
         "#B71C1C",
@@ -15,6 +16,7 @@
     },
     {
       "name": "Iridescent",
+      "peakColor": "#FFFFFF",
       "colors": [
         "#FF9CEE",
         "#A2D2FF",
@@ -26,6 +28,7 @@
     },
     {
       "name": "Water",
+      "peakColor": "#E0F7FF",
       "colors": [
         "#03045E",
         "#0077B6",
@@ -38,6 +41,7 @@
     },
     {
       "name": "Rainbow",
+      "peakColor": "#FFFFFF",
       "colors": [
         "#FF0000",
         "#FF8000",
@@ -52,6 +56,7 @@
     },
     {
       "name": "Fallout Radiation",
+      "peakColor": "#FFFF00",
       "colors": [
         "#081C08",
         "#1B431B",
@@ -65,6 +70,7 @@
     },
     {
       "name": "Lightning",
+      "peakColor": "#00F0FF",
       "colors": [
         "#0A1128",
         "#1C3F95",
@@ -74,6 +80,53 @@
         "#00B4FF",
         "#1C3F95",
         "#0A1128"
+      ]
+    },
+    {
+      "name": "Classic LED",
+      "peakColor": "#FF1744",
+      "loop": false,
+      "colors": [
+        "#00C853",
+        "#AEEA00",
+        "#FFD600",
+        "#FF6D00",
+        "#D50000"
+      ]
+    },
+    {
+      "name": "Synthwave",
+      "peakColor": "#FEE440",
+      "loop": false,
+      "colors": [
+        "#00F5D4",
+        "#00BBF9",
+        "#9B5DE5",
+        "#F15BB5"
+      ]
+    },
+    {
+      "name": "Plasma",
+      "peakColor": "#FFFFFF",
+      "loop": false,
+      "colors": [
+        "#0D0887",
+        "#7E03A8",
+        "#CC4778",
+        "#F89540",
+        "#F0F921"
+      ]
+    },
+    {
+      "name": "Amber Retro",
+      "peakColor": "#FFFFFF",
+      "loop": false,
+      "colors": [
+        "#3E1F00",
+        "#8C4A00",
+        "#D97706",
+        "#FBBF24",
+        "#FEF3C7"
       ]
     }
   ]
