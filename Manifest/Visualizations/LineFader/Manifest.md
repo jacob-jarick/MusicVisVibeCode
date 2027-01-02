@@ -47,7 +47,6 @@ The left half of the screen is always the left channel and the right half the ri
 
 - No gap between the halves: the two ends are joined so it reads as one line.
 - Persisted as `lfStereoLayout` (0, 1, 2 in the order above). Default `2`.
-- Decided in discussion; `Readme.md` still describes mirroring. This spec wins until the Readme is updated.
 
 ### Background Support
 Yes - visualization supports background images as per global specification.

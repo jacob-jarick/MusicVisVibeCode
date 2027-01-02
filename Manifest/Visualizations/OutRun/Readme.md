@@ -2,21 +2,16 @@
 
 A vapourwave scene with toggable night and day sky.
 
-3d mesh hill generated using mirrored specturm divided into 24 buckets and mirrored.
+3d mesh hills made from the stereo spectrum, 24 buckets per side. Left channel on the left of the road, right channel on the right.
 
-Bass buckets will be on the outer edge and high frequency in the middle.
+Bass buckets will be on the outer edge and high frequency next to the road.
 
 # Controls
 
 - `-` / `=` decrease / increase scroll speed
 - `v` toggle night / day
-- `s` cycle scaling of the hills, none to max in 20% steps
 - `up arrow` / `down arrow` - raise / lower the camera
 - `q` / `a` - tilt the camera to look up / down, up to 20 degrees each way
-- `z` cycle the spectrum balancing (which frequencies the hills favour):
-  - none - the buckets straight from the engine, no treble lift and no valley taper
-  - tilt - a gentle lift that rises with frequency (up to +80% on the highest bucket), plus the valley taper - the look it has now, and the default
-  - perceived loudness - winamp style: gain rises with frequency so typical music looks even instead of all-bass, then the valley taper so the middle still reads as a valley
 
 # Scene
 
@@ -50,9 +45,9 @@ Sky should have slow starfield animation.
 
 ### Hills
 
-Uses Mirroed spectrum to generate "hills" on either side of a "road" in the middle of the screen.
+Uses the stereo spectrum to generate "hills" on either side of a "road" in the middle of the screen.
 
-The Hills will be 3d flurorescent blue made of a evenly spaced grid.
+The Hills will be a 3d evenly spaced grid, flurorescent blue at night and yellow by day.
 
 - every 0.25 seconds a new horizontal line will be added to the front of the hills. this line will be made from the highest value seen in the spectrum. Increasing scroll speed reduces sampling time for horizontal line and decreasing scroll speed will increase sample time. Suggest min sample size of 0.1 seconds and max of 0.5 seconds.
 - The grid peaks an lows of the latest line will connect to the previously added horizontal line.

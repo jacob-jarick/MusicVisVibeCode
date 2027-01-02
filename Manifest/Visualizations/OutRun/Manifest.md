@@ -2,8 +2,6 @@
 
 Derived from [Readme.md](Readme.md). Name: `outrun` / `or`, index 3 (number key 4).
 
-Stereo hills and the removal of the `S` and `Z` controls were decided in discussion. `Readme.md` still describes them and a mirrored spectrum; this spec wins until the Readme is updated.
-
 ## Controls
 | Key | Action |
 | --- | --- |
@@ -49,4 +47,4 @@ Sample window per ridge line is `25 / speed` seconds: 0.5s at 50%, 0.25s at 100%
 
 The orb is circular, with its bottom 20% below the horizon.
 
-Day colours are deliberately yellow and orange (approved on screen), although the Readme asks for a blue grid; blue is used at night.
+The grid is yellow by day and blue at night.

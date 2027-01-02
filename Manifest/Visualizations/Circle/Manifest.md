@@ -12,7 +12,6 @@ A circular spectrum visualization inspired by Milkdrop from Winamp. Features a r
 - **Split ring**: one closed line. The left channel is the left half and the right channel the right half, both with the bass at the bottom and the treble at the top. The halves are joined at both seams
 - **Smoothing**: Apply 3-sample rolling average to prevent sharp spikes, per channel
 - **Rotation**: Continuous rotation at configurable speed (degrees per frame)
-- Decided in discussion; `Readme.md` still describes a mirrored mono spectrum. This spec wins until the Readme is updated.
 
 ### Rendering Pipeline
 1. Apply fade to the previous frame (everything except the background) by fade percentage

@@ -2,11 +2,11 @@
 
 Inspired by one of the milkdrop vis from winamp.
 
-A circle made from a mirrored spectrum line analyser (see linefader for the line example).
+A circle made from a stereo spectrum line analyser (see linefader for the line example).
 
-Circle in the centre of the screen.
+A true circle (not stretched) in the centre of the screen.
 
-The spectrum is always mirrored, like mirror mode in linefader. It looks like this: ABCCBA, with the bass at one seam and the treble at the opposite seam.
+The circle is split in two. Left channel is the left half, right channel is the right half. Bass is at the bottom and treble is at the top.
 
 The circle slowly rotates.
 
@@ -38,7 +38,7 @@ info screen should show
 - colour source (Rainbow or the gradient name)
 - colour cycle time in seconds
 
-Use the spectrum bins 0-254, every second bin (128 samples). Each sample is smoothed with a rolling average of 3, so there are no sharp spikes. The 128 samples go once around the circle, then the same samples in reverse for a second lap on top of the circle, which gives the ABCCBA mirror.
+Each half uses the spectrum of its channel, smoothed with a rolling average of 3, so there are no sharp spikes. The two halves join to make one line.
 
 Use a Texture Feedback Loop in DirectX for zoom & fade & blur (or most efficient alternative). Each frame the previous frame (everything except the background) is faded, blurred and zoomed by the three percentages.
 

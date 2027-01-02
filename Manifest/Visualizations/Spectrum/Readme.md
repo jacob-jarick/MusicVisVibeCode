@@ -16,9 +16,9 @@ Segments should be semi transparent, 65% transparency (also decaying peaks shoul
 
 # Data curation
 
-Trim the highest 32 frequencies from Spectrum
+Left and right channels are shown separately. Left channel on the left half of the screen, right channel on the right half.
 
-then use the remainder over the 28 buckets (8 frequency each) - when mirrored only 14 buckets are used (16 frequency each) and mirrored around the centre
+14 bars for each side, covering low notes to high notes.
 
 Use highest value from each bucket to set each vu bar.
 
@@ -27,10 +27,10 @@ Use highest value from each bucket to set each vu bar.
 - **-**: reduce peak decay speed
 - **=**: increase peak decay speed
 
-- **m**: rotate through mirroring of spectrum
-  - No mirror
-  - Mirror with bass at edge of screen. left side = Spectrum, Right = Flipped spectrum. This would be the default
-  - Alt Mirror with bass in centre, Left side = flipped spectrum, right side = Spectrum
+- **m**: rotate through stereo layouts (each side is read from left to right)
+  - high to low, high to low
+  - high to low, low to high (bass in the middle)
+  - low to high, high to low (bass at the edges). This is the default
 
 # Background
 

@@ -31,7 +31,7 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 
 ### Background Support
 - **Default**: Random image from Backgrounds folder
-- **Behavior**: Always loads a random background on startup if available
+- **Behavior**: The shared background rules apply (see `Manifest/Manifest.md`, Backgrounds)
 
 ## Data Curation
 
@@ -61,7 +61,6 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 
 - No extra gap between the halves.
 - Persisted as `spectrumStereoLayout` (0, 1, 2 in the order above). Default `2`. The decay speed is persisted as `spectrumDecayRate`.
-- Decided in discussion; `Readme.md` still describes mirroring. This spec wins until the Readme is updated.
 
 ## Info Display Requirements
 
