@@ -670,6 +670,11 @@ void Renderer::RenderOSD() {
             ss << "  -/=: Adjust Decay\n";
             ss << "Stereo: " << StereoLayoutName(ToStereoLayout(m_config.spectrumStereoLayout)) << "\n";
             ss << "  M: Cycle Layout\n";
+            const bool spectrumHasGradient = m_config.spectrumGradient >= 0 && m_config.spectrumGradient < m_gradients.GetCount();
+            ss << "Gradient: " << (spectrumHasGradient ? m_gradients.GetName(m_config.spectrumGradient) : std::string("LED Meter")) << "\n";
+            ss << "  G: Cycle Gradient\n";
+            ss << "Stretch: " << (m_config.spectrumStretchToBar ? "Each Bar" : "Full Height") << "\n";
+            ss << "  S: Switch Stretch\n";
         } else if (m_currentVis == Visualization::Circle) {
             ss << "SETTINGS:\n";
             ss << "Rotation: " << m_config.circleRotationSpeed << "\n";

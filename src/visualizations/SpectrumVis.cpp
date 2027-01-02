@@ -1,6 +1,17 @@
 #include "SpectrumVis.h"
 #include "../Config.h"
+#include "../Gradients.h"
 #include <algorithm>
+
+namespace {
+    // The built in VU meter colours. position is a segment number, 0 (bottom) to 47 (top).
+    XMFLOAT4 LedMeterColour(float position) {
+        if (position < 12.0f) return {0.0f, 1.0f, 0.0f, 1.0f};                                        // Green
+        if (position < 24.0f) return {(position - 12.0f) / 12.0f, 1.0f, 0.0f, 1.0f};                  // To yellow
+        if (position < 36.0f) return {1.0f, 1.0f - (position - 24.0f) / 12.0f * 0.5f, 0.0f, 1.0f};    // To orange
+        return {1.0f, std::max(0.0f, 0.5f - (position - 36.0f) / 12.0f * 0.5f), 0.0f, 1.0f};          // To red
+    }
+}
 
 bool SpectrumVis::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, int width, int height) {
     m_device = device;
@@ -23,9 +34,13 @@ void SpectrumVis::Update(float deltaTime, const AudioData& audioData,
     const int numBars = 28;
     const int barsPerChannel = numBars / 2;
     const int segmentsPerBar = 48;
+    const int rows = segmentsPerBar + 2;     // Room for the gap and the peak above a full bar
     const float barWidth = 2.0f / numBars;  // NDC space -1 to 1
     
     float gap = 0.005f;
+    
+    const bool useGradient = m_gradients && m_gradient >= 0 && m_gradient < m_gradients->GetCount();
+    const Gradient* gradient = useGradient ? &m_gradients->GetGradients()[m_gradient] : nullptr;
     
     for (int i = 0; i < numBars; i++) {
         const int channel = i / barsPerChannel;  // 0 = left
@@ -55,32 +70,20 @@ void SpectrumVis::Update(float deltaTime, const AudioData& audioData,
         const float xStart = -1.0f + channel + column * barWidth;
         
         float w = barWidth - 2 * gap;
-        float h = 2.0f / segmentsPerBar;
+        float h = 2.0f / rows;
         float segGap = 0.003f;
 
         // Draw Segments
-        for (int s = 0; s < numSegments && s < segmentsPerBar; s++) {
+        const int litSegments = std::min(numSegments, segmentsPerBar);
+        const int topSegment = m_stretchToBar ? litSegments - 1 : segmentsPerBar - 1;
+        for (int s = 0; s < litSegments; s++) {
             float y = -1.0f + s * h + segGap;
             float segH = h - 2 * segGap;
 
-            // Smooth color gradient with 65% transparency (alpha = 0.35)
-            XMFLOAT4 color;
-            if (s < 12) {
-                // Green zone (0-12)
-                color = {0.0f, 1.0f, 0.0f, 0.35f};
-            } else if (s < 24) {
-                // Green to Yellow gradient (12-24)
-                float t = (float)(s - 12) / 12.0f;
-                color = {t, 1.0f, 0.0f, 0.35f};
-            } else if (s < 36) {
-                // Yellow to Orange gradient (24-36)
-                float t = (float)(s - 24) / 12.0f;
-                color = {1.0f, 1.0f - t * 0.5f, 0.0f, 0.35f};
-            } else {
-                // Orange to Red gradient (36-48)
-                float t = (float)(s - 36) / 12.0f;
-                color = {1.0f, 0.5f - t * 0.5f, 0.0f, 0.35f};
-            }
+            // Where this segment falls in the gradient: 0 = bottom, 1 = top of the stretch
+            const float t = (topSegment > 0) ? (float)s / topSegment : 0.0f;
+            XMFLOAT4 color = gradient ? gradient->Sample(t) : LedMeterColour(t * (segmentsPerBar - 1));
+            color.w = 0.35f;  // 65% transparency
 
             // Main segment (slightly rounded via multiple quads)
             float x = xStart + gap;
@@ -108,9 +111,9 @@ void SpectrumVis::Update(float deltaTime, const AudioData& audioData,
             vertices.push_back({ {x, y + segH - borderThickness, 0.0f}, borderColor, {-1.0f, -1.0f} });
         }
 
-        // Draw Peak with 50% transparency
-        int peakSegment = (int)m_peakLevels[i];
-        if (peakSegment >= 0 && peakSegment < segmentsPerBar + 1) {
+        // Draw Peak with 50% transparency, one empty row above the level it marks
+        int peakSegment = (int)m_peakLevels[i] + 1;
+        if (peakSegment < rows) {
             float y = -1.0f + peakSegment * h + segGap;
             float segH = h - 2 * segGap;
             float x = xStart + gap;
@@ -152,17 +155,27 @@ void SpectrumVis::HandleInput(WPARAM key) {
         m_decayRate = std::min(20.0f, m_decayRate + 0.5f);
     } else if (key == 'M') {
         m_layout = NextStereoLayout(m_layout);
+    } else if (key == 'G') {
+        // Cycle: LED meter (-1) -> each gradient in gradients.json -> back to the LED meter
+        const int count = m_gradients ? m_gradients->GetCount() : 0;
+        m_gradient = (m_gradient + 1 >= count) ? -1 : m_gradient + 1;
+    } else if (key == 'S') {
+        m_stretchToBar = !m_stretchToBar;
     }
 }
 
 std::string SpectrumVis::GetHelpText() const {
     return "-/=: Adjust Decay\n"
-           "M: Cycle Stereo Layout";
+           "M: Cycle Stereo Layout\n"
+           "G: Cycle Gradient\n"
+           "S: Switch Gradient Stretch";
 }
 
 void SpectrumVis::ResetToDefaults() {
     m_decayRate = 5.0f;
     m_layout = DEFAULT_STEREO_LAYOUT;
+    m_gradient = -1;
+    m_stretchToBar = false;
     for (int i = 0; i < 28; i++) {
         m_peakLevels[i] = 0.0f;
     }
@@ -171,9 +184,15 @@ void SpectrumVis::ResetToDefaults() {
 void SpectrumVis::SaveState(Config& config, int visIndex) {
     config.spectrumDecayRate = m_decayRate;
     config.spectrumStereoLayout = (int)m_layout;
+    config.spectrumGradient = m_gradient;
+    config.spectrumStretchToBar = m_stretchToBar;
 }
 
 void SpectrumVis::LoadState(Config& config, int visIndex) {
     m_decayRate = config.spectrumDecayRate;
     m_layout = ToStereoLayout(config.spectrumStereoLayout);
+    m_stretchToBar = config.spectrumStretchToBar;
+    // The saved gradient can be gone after gradients.json was edited
+    const int count = m_gradients ? m_gradients->GetCount() : 0;
+    m_gradient = (config.spectrumGradient >= 0 && config.spectrumGradient < count) ? config.spectrumGradient : -1;
 }

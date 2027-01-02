@@ -72,6 +72,8 @@ bool Config::Load() {
         else if (key == "lfGradient") lfGradient = std::stoi(value);
         else if (key == "lfGradientStyle") lfGradientStyle = std::stoi(value);
         else if (key == "spectrumStereoLayout") spectrumStereoLayout = std::stoi(value);
+        else if (key == "spectrumGradient") spectrumGradient = std::stoi(value);
+        else if (key == "spectrumStretchToBar") spectrumStretchToBar = (value == "1" || value == "true");
         // Written while Spectrum2 existed; these come after the old Spectrum's keys, so they win
         else if (key == "s2DecayRate") { spectrumDecayRate = std::stof(value); hasSpectrum2 = true; }
         else if (key == "s2StereoLayout") spectrumStereoLayout = std::stoi(value);
@@ -153,7 +155,9 @@ bool Config::Save() {
     
     file << "# Spectrum Settings\n";
     file << "spectrumDecayRate=" << spectrumDecayRate << "\n";
-    file << "spectrumStereoLayout=" << spectrumStereoLayout << "\n\n";
+    file << "spectrumStereoLayout=" << spectrumStereoLayout << "\n";
+    file << "spectrumGradient=" << spectrumGradient << "\n";
+    file << "spectrumStretchToBar=" << (spectrumStretchToBar ? "1" : "0") << "\n\n";
     
     
     file << "# LineFader Settings\n";
@@ -202,6 +206,8 @@ void Config::Reset() {
 
     spectrumDecayRate = 5.0f;
     spectrumStereoLayout = 2;
+    spectrumGradient = -1;
+    spectrumStretchToBar = false;
 
     lfScrollSpeed = 5;
     lfFadeStep = 0.10f;

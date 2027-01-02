@@ -11,20 +11,27 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 - **Bars**: 28 vertical bars
 - **Segments per Bar**: 48 segments (high resolution)
 - **Bar Spacing**: 1 segment horizontal gap between bars
-- **Peak Gap**: 1 segment gap between bar top and peak indicator, plus 1 additional segment for max peak
+- **Rows**: the screen is 50 segment rows tall: 48 for the bar, one for the gap and one for the peak indicator, so the indicator is still on screen above a full bar
+- **Peak Gap**: 1 empty row between the bar top and the peak indicator
 
 ### Segment Styling
-- **Colors**: Smooth gradient from green (low) → yellow → orange → red (high)
-  - Green: Segments 0-12
-  - Yellow: Segments 13-24
-  - Orange: Segments 25-36
-  - Red: Segments 37-48
+- **Colors**: chosen with `G` and `S`, see Color Gradients below
 - **Transparency**: 65% transparent (alpha = 0.35)
 - **Shape**: Rounded edges for polished appearance
 - **Border**: Slight darker border around each segment for definition
 
+### Color Gradients
+- `G` cycles: `LED Meter` (built in, default) then each gradient in the shared `gradients.json` in file order, then back to `LED Meter`.
+- **LED Meter**: green (segments 1-12), fading to yellow (13-24), orange (25-36) and red (37-48).
+- **File gradients** are used whole, exactly as written, first color at the bottom. Most of them end on the color they start with.
+- `S` switches what the gradient stretches over:
+  - `Full Height` (default): the gradient covers all 48 segments, so a short bar only shows the bottom colors.
+  - `Each Bar`: the gradient covers just the lit segments, so every bar shows all the colors. A bar with one segment shows the first color.
+- The peak indicator is not part of the gradient.
+- Persisted as `spectrumGradient` (-1 = LED Meter, 0..N-1 = index into the gradients list; an index that no longer exists falls back to -1) and `spectrumStretchToBar` (default false).
+
 ### Peak Indicators
-- **Color**: Red with smooth gradient
+- **Color**: Always red, whatever gradient is selected
 - **Transparency**: 50% transparent (alpha = 0.5)
 - **Decay Rate**: Default 1 vertical segment every 0.2 seconds (5 segments/second)
 - **Behavior**: Persist at maximum reached level and gradually decay
@@ -50,6 +57,10 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 - `-` (Minus): Decrease peak decay speed (step 0.5, floor 0.1 segments/second)
 - `=` (Equals): Increase peak decay speed (step 0.5, ceiling 20 segments/second)
 
+### Gradient
+- `G`: Cycle gradient
+- `S`: Switch gradient stretch (Full Height / Each Bar)
+
 ### Stereo Layouts
 `M` cycles (read each half from left to right). There is no mono or mirrored mode:
 
@@ -67,6 +78,8 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 When Info Overlay is shown, display:
 - Current decay rate (segments per second)
 - Current stereo layout, as named in the table above
+- Current gradient: `LED Meter` or the gradient name
+- Current stretch: `Full Height` or `Each Bar`
 
 ## Technical Implementation Notes
 

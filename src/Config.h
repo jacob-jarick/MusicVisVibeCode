@@ -22,6 +22,8 @@ public:
     // Spectrum settings
     float spectrumDecayRate = 5.0f;
     int spectrumStereoLayout = 2;  // As lfStereoLayout
+    int spectrumGradient = -1;     // -1=LED meter (default), 0..N-1 = index into gradients.json
+    bool spectrumStretchToBar = false;  // Gradient over each bar instead of the full height
     
     // LineFader settings
     int lfScrollSpeed = 5;

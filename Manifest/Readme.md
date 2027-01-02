@@ -115,7 +115,7 @@ Do not stretch but scale and crop as neccessary
 
 a global `gradients.json` file that any visualization can use (so we dont have to recompile just to tweak colors)
 
-LineFader and Circle use this, and other visualizations can pull from the same file later
+LineFader, Spectrum and Circle use this, and other visualizations can pull from the same file later
 
 - lives alongside the config or in the app dir so users can edit it in VS Code (using hex color codes gives us VS Code's color picker)
 - contains a list of named gradients (eg Rainbow, Aurora Borealis, Fire, Sunset) so the program can show the name

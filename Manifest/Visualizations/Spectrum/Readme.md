@@ -1,18 +1,16 @@
 # Description
 
-28 bar horizontal spectrum analyzer with decaying peaks.
+28 bar horizontal spectrum analyzer with falling peaks.
 
-48 Segements High per vu bar.
+Each bar is 48 segments high.
 
-Segments use green,yellow,orange,red colour gradient like classic spectrum analyzers but fade grandual using a nice gradient.
+Segments have rounded edges and a slightly darker border.
 
-round edges of vu segements, put a slight darker border on them to.
+Segments are see-through (65%), and the falling peaks are too (50%).
 
-Horizontal gap of 1 segment between top of each bar and then one more segement for when peak hits max
+Above each bar is a red peak that falls slowly, with a gap of 1 segment below it. There is room at the top of the screen so the peak can still be seen when a bar is full.
 
-default decay, 1 veritcal segment every 0.2 seconds
-
-Segments should be semi transparent, 65% transparency (also decaying peaks should be 50% transparent).
+By default a peak falls 1 segment every 0.2 seconds.
 
 # Data curation
 
@@ -22,12 +20,24 @@ Left and right channels are shown separately. Left channel on the left half of t
 
 Use highest value from each bucket to set each vu bar.
 
+# Colours
+
+The built in colours go from green to yellow, orange and red, like the lights on a volume meter. The colours blend smoothly.
+
+Any gradient in gradients.json can be used instead, exactly as it is written in the file.
+
+A gradient can fit the bars in two ways:
+
+- full height (default): the gradient covers the whole height, so short bars only show the first colours
+- each bar: the gradient is squeezed into each bar, so every bar shows all the colours
+
+The falling peak is always red.
+
 # Controls
 
-- `-` / `=`: reduce/ increase peak decay speed
-- `g`: select gradient (start with built in gradient thats typical of LED VU meters (green, yellow, orange, red) then go through gradients in gradients.json)
-- `s`: toggle stretch gradient across current base to current peak or base to max peak (current code)  
-
+- `-` / `=`: make the peaks fall slower / faster
+- `g`: next gradient (starts on the built in colours, then goes through gradients.json)
+- `s`: switch between full height and each bar
 - `m`: rotate through stereo layouts (each side is read from left to right)
   - high to low, high to low
   - high to low, low to high (bass in the middle)
