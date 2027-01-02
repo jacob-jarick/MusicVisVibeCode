@@ -93,7 +93,7 @@ void CircleVis::Cleanup() {
     if (m_feedbackShader) { m_feedbackShader->Release(); m_feedbackShader = nullptr; }
 }
 
-void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNormalized,
+void CircleVis::Update(float deltaTime, const AudioData& audioData,
                        ID3D11Buffer* vertexBuffer, ID3D11InputLayout* inputLayout,
                        ID3D11VertexShader* vertexShader, ID3D11PixelShader* pixelShader) {
     std::vector<Vertex> vertices;
@@ -157,15 +157,20 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     ID3D11ShaderResourceView* nullSRV = nullptr;
     m_context->PSSetShaderResources(0, 1, &nullSRV);
     
-    // Step 2: Get smoothed spectrum data
-    float smoothedSpectrum[256];
-    for (int i = 0; i < 256; i++) {
-        float val = useNormalized ? audioData.SpectrumNormalized[i] : audioData.Spectrum[i];
-        
-        // Apply smoothing (rolling average of 3)
-        float prev = (i > 0) ? (useNormalized ? audioData.SpectrumNormalized[i-1] : audioData.Spectrum[i-1]) : val;
-        float next = (i < 255) ? (useNormalized ? audioData.SpectrumNormalized[i+1] : audioData.Spectrum[i+1]) : val;
-        smoothedSpectrum[i] = (prev + val + next) / 3.0f;
+    // Step 2: Build the ring. It starts at the bass at the bottom, runs up the left side through the
+    // left channel to the treble at the top, then down the right side through the right channel.
+    constexpr int kBuckets = 256;
+    constexpr int kPoints = kBuckets * 2;
+    float level[kPoints];
+    const ChannelSpectrum* channels[2] = {&audioData.Left, &audioData.Right};
+    for (int c = 0; c < 2; c++) {
+        const float* values = channels[c]->VolumeAdjusted;
+        for (int i = 0; i < kBuckets; i++) {
+            // Apply smoothing (rolling average of 3)
+            float prev = values[std::max(i - 1, 0)];
+            float next = values[std::min(i + 1, kBuckets - 1)];
+            level[c == 0 ? i : kPoints - 1 - i] = (prev + values[i] + next) / 3.0f;
+        }
     }
     
     // Step 3: Update rotation
@@ -243,19 +248,19 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     float baseRadius = 0.3f;  // Base radius of circle
     float maxAmplitude = 0.4f;  // Maximum amplitude for spectrum visualization
     
-    // Create mirrored spectrum (ABCCBA pattern)
-    // We'll use 128 samples, mirrored to create 256 total points
-    int numSamples = 128;
-    float angularStep = 360.0f / (numSamples * 2);  // Total 256 points around circle
+    // Angle of each ring point: 270 degrees is the bottom, going clockwise
+    auto PointAngle = [&](int i) {
+        const float step = 180.0f / (kBuckets - 1);
+        return m_rotation + (i < kBuckets ? 270.0f - i * step : 90.0f - (i - kBuckets) * step);
+    };
     
-    for (int i = 0; i < numSamples; i++) {
-        // First half (A)
-        float angle1 = m_rotation + i * angularStep * 2.0f;
-        float angle2 = m_rotation + (i + 1) * angularStep * 2.0f;
+    for (int i = 0; i < kPoints; i++) {
+        const int next = (i + 1) % kPoints;  // The last point closes the ring
+        float angle1 = PointAngle(i);
+        float angle2 = PointAngle(next);
         
-        float amplitude1 = smoothedSpectrum[i * 2] * maxAmplitude;
-        // Guard the last segment: (i + 1) * 2 would read past the end of smoothedSpectrum
-        float amplitude2 = smoothedSpectrum[((i + 1 < numSamples) ? i + 1 : i) * 2] * maxAmplitude;
+        float amplitude1 = level[i] * maxAmplitude;
+        float amplitude2 = level[next] * maxAmplitude;
         
         float radius1, radius2;
         if (m_peakMode == PeakMode::Inside) {
@@ -336,92 +341,9 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
         }
     }
     
-    // Second half - mirrored (CCB)
-    for (int i = numSamples - 1; i >= 0; i--) {
-        float angle1 = m_rotation + (numSamples + (numSamples - 1 - i)) * angularStep * 2.0f;
-        float angle2 = m_rotation + (numSamples + (numSamples - i)) * angularStep * 2.0f;
-        
-        float amplitude1 = smoothedSpectrum[i * 2] * maxAmplitude;
-        float amplitude2 = smoothedSpectrum[((i > 0) ? i - 1 : 0) * 2] * maxAmplitude;
-        
-        float radius1, radius2;
-        if (m_peakMode == PeakMode::Inside) {
-            radius1 = baseRadius - amplitude1;
-            radius2 = baseRadius - amplitude2;
-        } else if (m_peakMode == PeakMode::Outside) {
-            radius1 = baseRadius + amplitude1;
-            radius2 = baseRadius + amplitude2;
-        } else {  // Both
-            radius1 = baseRadius;
-            radius2 = baseRadius;
-        }
-        
-        float radian1 = angle1 * 3.14159f / 180.0f;
-        float radian2 = angle2 * 3.14159f / 180.0f;
-        
-        float x1 = centerX + cosf(radian1) * radius1;
-        float y1 = centerY + sinf(radian1) * radius1;
-        float x2 = centerX + cosf(radian2) * radius2;
-        float y2 = centerY + sinf(radian2) * radius2;
-        
-        if (m_peakMode == PeakMode::Both) {
-            // Draw both inside and outside
-            float x1in = centerX + cosf(radian1) * (baseRadius - amplitude1);
-            float y1in = centerY + sinf(radian1) * (baseRadius - amplitude1);
-            float x2in = centerX + cosf(radian2) * (baseRadius - amplitude2);
-            float y2in = centerY + sinf(radian2) * (baseRadius - amplitude2);
-            
-            float x1out = centerX + cosf(radian1) * (baseRadius + amplitude1);
-            float y1out = centerY + sinf(radian1) * (baseRadius + amplitude1);
-            float x2out = centerX + cosf(radian2) * (baseRadius + amplitude2);
-            float y2out = centerY + sinf(radian2) * (baseRadius + amplitude2);
-            
-            if (m_fillMode) {
-                // Filled mode - draw triangles
-                float x1b = centerX + cosf(radian1) * baseRadius;
-                float y1b = centerY + sinf(radian1) * baseRadius;
-                float x2b = centerX + cosf(radian2) * baseRadius;
-                float y2b = centerY + sinf(radian2) * baseRadius;
-                
-                // Inside triangle
-                vertices.push_back({ {x1in, y1in, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x1b, y1b, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x2in, y2in, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x1b, y1b, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x2b, y2b, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x2in, y2in, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                
-                // Outside triangle
-                vertices.push_back({ {x1b, y1b, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x1out, y1out, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x2b, y2b, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x1out, y1out, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x2out, y2out, 0.0f}, circleColor, {-1.0f, -1.0f} });
-                vertices.push_back({ {x2b, y2b, 0.0f}, circleColor, {-1.0f, -1.0f} });
-            } else {
-                // Line mode - draw both lines
-                DrawLineSegment(x1in, y1in, x2in, y2in, circleColor);
-                DrawLineSegment(x1out, y1out, x2out, y2out, circleColor);
-            }
-        } else if (m_fillMode) {
-            // Filled mode - draw triangles from base to peaks
-            float x1b = centerX + cosf(radian1) * baseRadius;
-            float y1b = centerY + sinf(radian1) * baseRadius;
-            float x2b = centerX + cosf(radian2) * baseRadius;
-            float y2b = centerY + sinf(radian2) * baseRadius;
-            
-            vertices.push_back({ {x1, y1, 0.0f}, circleColor, {-1.0f, -1.0f} });
-            vertices.push_back({ {x1b, y1b, 0.0f}, circleColor, {-1.0f, -1.0f} });
-            vertices.push_back({ {x2, y2, 0.0f}, circleColor, {-1.0f, -1.0f} });
-            
-            vertices.push_back({ {x1b, y1b, 0.0f}, circleColor, {-1.0f, -1.0f} });
-            vertices.push_back({ {x2b, y2b, 0.0f}, circleColor, {-1.0f, -1.0f} });
-            vertices.push_back({ {x2, y2, 0.0f}, circleColor, {-1.0f, -1.0f} });
-        } else {
-            // Line mode - draw just the outline
-            DrawLineSegment(x1, y1, x2, y2, circleColor);
-        }
-    }
+    // The ring is built with equal x and y units; narrowing x keeps it a circle on a wide screen
+    const float aspect = m_width / (float)m_height;
+    for (auto& vertex : vertices) vertex.position.x /= aspect;
     
     m_context->Map(vertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &ms);
     memcpy(ms.pData, vertices.data(), vertices.size() * sizeof(Vertex));

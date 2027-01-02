@@ -22,24 +22,12 @@ A music visualization application using C++, WASAPI for audio capture, and Direc
 
 ### 1. Audio Analyzing Engine
 **Responsibility**: Capture system audio, process FFT, and expose data to visualizations.
-The engine keeps two sets of data side by side:
-
-- **Mono** (the original fields): all channels mixed down, evenly spaced FFT bins. Used by Spectrum, Circle and LineRacer.
-- **Stereo** (`Left` / `Right`): log spaced buckets. Used by LineFader, Spectrum2 and OutRun.
-
-Visualizations move from mono to stereo one at a time. The mono fields are deleted once nothing reads them; a visualization moving over combines `Left` and `Right` itself.
-
-**Mono data**:
+Both channels are analyzed separately into log spaced buckets. There is no mono data.
 
 - `bool playing`: True while sound is arriving. False when WASAPI reports a packet as `AUDCLNT_BUFFERFLAGS_SILENT`, and after 0.2s without sound (see Silence below).
-- `float Spectrum[256]`: Current spectrum values — `sqrt(|FFT bin|)` from a 512-point Hann-windowed, DC-removed FFT (one per 512 samples, about 94 Hz at 48 kHz). Not clamped; raw values can exceed 1.0 (the AGC multiplier is what brings the loudest bin to 1.0).
-- `float History[60][256]`: Circular buffer of the last 60 spectrum frames. `historyIndex` points at the newest: frame `n` steps back is `History[(historyIndex - n + 60) % 60]`. Values are never shifted.
-- `float Scale`: Normalization **multiplier** (not a ceiling): `Scale = 1.0 / peak`, where `peak` is the tracked AGC peak. Capped at 1.5 (see Auto gain below); no lower bound.
-- `float SpectrumNormalized[256]`: `Spectrum * Scale`, clamped to 1.0.
-- `float HistoryNormalized[60][256]`: `History` normalized by `Scale`, same circular indexing.
-- `float SpectrumHighestSample[256]`: For each bin, the maximum of the last 6 frames of `HistoryNormalized`.
-
-**Stereo data** — `ChannelSpectrum Left, Right`, each holding 256 buckets from low to high, all 0-1:
+- `float Scale`: the auto gain **multiplier** currently applied to `VolumeAdjusted` (`1 / peak`, at most 1.5). Shown on the Info overlay.
+- `float Loudness`: how loud the sound is in dB, A-weighted, averaged over both channels, **without** auto gain. -120 when silent. For visualizations that need real loudness.
+- `ChannelSpectrum Left, Right`: each holds 256 buckets from low to high, all 0-1:
 
 | Field | Meaning |
 | --- | --- |
@@ -48,24 +36,25 @@ Visualizations move from mono to stereo one at a time. The mono fields are delet
 | `TrebleLifted` | +3 dB per octave so music looks even, then auto gain |
 | `VolumeAdjustedRecentPeak`, `AsHeardRecentPeak`, `TrebleLiftedRecentPeak` | Highest of the last 6 readings of the field above |
 
-`AsHeard` and `TrebleLifted` exist side by side so they can be compared by eye and ear in LineFader (`W`). Once one is chosen, the other is removed. There is no 60 frame history for stereo data.
+`AsHeard` and `TrebleLifted` exist side by side so they can be compared by eye and ear in LineFader (`W`). Once one is chosen, the other is removed. No history of past frames is kept; a visualization that needs one keeps its own.
 
-**Stereo analysis** (`src/audio/StereoAnalyzer.{h,cpp}`):
+**Analysis** (`src/audio/StereoAnalyzer.{h,cpp}`):
 - FFT of 2048 samples per channel, a new result every quarter window (512 samples, about 94 Hz at 48 kHz). Above about 51 kHz the window doubles until bins are at most 25 Hz wide.
-- DC removed, Hann window. Magnitudes are scaled to match the 512 point FFT, then square rooted, so values share the mono units.
+- DC removed, Hann window. Magnitudes are scaled to match a 512 point FFT, then square rooted.
 - 256 buckets spaced logarithmically from 40 Hz to 18 kHz. A bucket takes the interpolated value at its centre frequency, or any higher bin that falls inside it. Buckets above half the sample rate are 0.
 - Weighting is applied per bucket to the magnitude (before the square root). `TrebleLifted` is unity at 1 kHz.
+- `Loudness` is `10 * log10` of the A-weighted power summed over all bins, averaged over the two channels.
 - Downmix: front left is Left and front right is Right. Mono devices feed both. On surround devices the centre, LFE and rear centre go to both sides and the side / rear speakers to their own side, all at 0.707.
 - Left and Right **share one gain** per field, so the balance between them survives. Each of the three fields has its own gain.
 
-**Silence**: after 0.2s with no sound (loopback capture stops delivering packets when nothing plays) the engine sets `playing` to false and zeroes the spectrum, history, highest sample and stereo arrays. Visualizations do not need their own stale data checks.
+**Silence**: after 0.2s with no sound (loopback capture stops delivering packets when nothing plays) the engine sets `playing` to false, `Loudness` to -120 and zeroes `Left` and `Right`. Visualizations do not need their own stale data checks.
 
-**Auto gain** (`TrackPeak` in `src/audio/StereoAnalyzer.h`, used by the mono and stereo data):
+**Auto gain** (`TrackPeak` in `src/audio/StereoAnalyzer.h`):
 - `peak = max(peak * e^(-0.10 * deltaTime), loudest value this frame, 0.667)` and the gain is `1 / peak`.
 - **Louder**: the peak jumps up at once.
 - **Quieter**: the peak drifts down by about 10% per second. Values are square roots, so the gain climbs about 1.7 dB per second: a passage 12 dB quieter takes about 7 seconds to reach full height.
 - **Limit**: the peak never drops below `0.667`, so the gain never exceeds 1.5. There is no lower limit on the gain.
-- `tests/ScalingTest.cpp` models the same logic.
+- `tests/StereoAnalyzerTest.cpp` checks the analysis, `tests/ScalingTest.cpp` models the auto gain.
 
 **Threading**: The capture thread updates `AudioData` under a mutex; `GetData()` returns a copy taken under that lock. `Initialize()` waits for the capture thread's WASAPI setup and returns false if it failed.
 
@@ -76,12 +65,13 @@ Visualizations consume the data provided by the Audio Engine. Each has its own s
 
 | Number key | Name | CLI | Spec |
 | --- | --- | --- | --- |
-| 1 | Spectrum | `spectrum` | `Visualizations/Spectrum` |
-| 2 | LineFader | `linefader` / `lf` | `Visualizations/LineFader` |
-| 3 | Spectrum2 | `spectrum2` / `s2` | `Visualizations/Spectrum2` |
-| 4 | Circle | `circle` | `Visualizations/Circle` |
-| 5 | OutRun | `outrun` / `or` | `Visualizations/OutRun` |
-| 6 | LineRacer | `lineracer` / `lr` | `Visualizations/LineRacer` |
+| 1 | LineFader | `linefader` / `lf` | `Visualizations/LineFader` |
+| 2 | Spectrum | `spectrum` | `Visualizations/Spectrum` |
+| 3 | Circle | `circle` | `Visualizations/Circle` |
+| 4 | OutRun | `outrun` / `or` | `Visualizations/OutRun` |
+| 5 | LineRacer | `lineracer` / `lr` | `Visualizations/LineRacer` |
+
+The original 16 bar Spectrum was removed; the 28 bar Spectrum2 took its name. Configs from before then are converted on load.
 
 All visualization options are saved to the user's config file.
 
@@ -132,12 +122,11 @@ Bindings as implemented in `Renderer::HandleInput` and shown in the in-game menu
 - `CTRL+D`: Reset all settings to defaults (main config and every visualization). Closes Help, Info, the Disable menu and turns the Clock off.
 - `Left Arrow`: Previous enabled visualization (wraps around).
 - `Right Arrow`: Next enabled visualization (wraps around).
-- `1`-`6`: Jump to visualization 1-6, only if it is enabled. With the Disable menu open, the same key toggles that visualization. Keys `0` and `7`-`9` have no binding (only 6 visualizations exist).
+- `1`-`5`: Jump to visualization 1-5, only if it is enabled. With the Disable menu open, the same key toggles that visualization. Keys `0` and `6`-`9` have no binding (only 5 visualizations exist).
 - `ESC`: Quit application.
 
 `F10` has no binding and must do nothing: `Renderer::WindowProc` swallows `WM_SYSKEYDOWN` for `VK_F10` and any `WM_SYSCOMMAND` with `SC_KEYMENU`, because leaving them to `DefWindowProc` enters Windows' menu-activation modal loop - the loop stops returning to `Renderer::Run`, so the frame stops updating and the visualization looks paused until F10/ESC is pressed again. `CTRL+D` is the only chord: it needs `GetKeyState(VK_CONTROL)` to be down and is the only destructive action, so it is kept off a bare F-key.
 
-There is no `N` key: normalized vs raw is not toggleable, `useNormalized` is read from the config file only.
 
 ## OSD (On-Screen Display)
 - **Position**: Top Right.

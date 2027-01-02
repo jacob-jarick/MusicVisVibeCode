@@ -12,7 +12,7 @@ public:
 
     bool Initialize(ID3D11Device* device, ID3D11DeviceContext* context, int width, int height) override;
     void Cleanup() override;
-    void Update(float deltaTime, const AudioData& audioData, bool useNormalized,
+    void Update(float deltaTime, const AudioData& audioData,
                ID3D11Buffer* vertexBuffer, ID3D11InputLayout* inputLayout,
                ID3D11VertexShader* vertexShader, ID3D11PixelShader* pixelShader) override;
     void HandleInput(WPARAM key) override;
@@ -47,13 +47,11 @@ private:
     float m_aspect = 16.0f / 9.0f;
 
     // Loudness
-    std::array<float, 256> m_weights{};  // A-weighting per bin, as a power gain
     std::array<float, WINDOW_SAMPLES> m_window{};
     int m_windowCount = 0;
     int m_windowNext = 0;
     float m_windowTimer = 0.0f;
     float m_loudness = -120.0f;  // dB
-    int m_lastHistoryIndex = -1;
     float m_targetHeight = 0.0f;
     float m_smoothedHeight = 0.0f;
 

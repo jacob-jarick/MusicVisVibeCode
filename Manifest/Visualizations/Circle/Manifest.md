@@ -1,16 +1,18 @@
 # Circle Visualization - Technical Specification
 
 ## Overview
-A circular spectrum visualization inspired by Milkdrop from Winamp. Features a rotating circle made from mirrored spectrum data with advanced feedback effects including fade, blur, and zoom-out.
+A circular spectrum visualization inspired by Milkdrop from Winamp. Features a rotating circle made from stereo spectrum data with advanced feedback effects including fade, blur, and zoom-out.
 
 ## Visual Design
 
 ### Circle Geometry
-- **Position**: Centered on screen
-- **Spectrum Data**: 128 samples, taken from bins 0-254 (every second bin of the 256)
-- **Mirroring**: Always mirrored (ABCCBA pattern) - similar to LineFader mirror mode. The 128 samples go once around the circle, then the same samples in reverse for a second lap, so the shape is mirrored. The closing segment of each lap repeats its last sample (the index is clamped, never read past the array), so both laps join at the seams
-- **Smoothing**: Apply 3-sample rolling average to prevent sharp spikes
+- **Position**: Centered on screen, a true circle at any window shape (horizontal positions are divided by the aspect ratio)
+- **Size**: base radius 0.3 and peaks up to 0.4, in half screen heights
+- **Spectrum Data**: `Left.VolumeAdjusted` and `Right.VolumeAdjusted`, all 256 buckets of each (see `Manifest/Manifest.md`)
+- **Split ring**: one closed line. The left channel is the left half and the right channel the right half, both with the bass at the bottom and the treble at the top. The halves are joined at both seams
+- **Smoothing**: Apply 3-sample rolling average to prevent sharp spikes, per channel
 - **Rotation**: Continuous rotation at configurable speed (degrees per frame)
+- Decided in discussion; `Readme.md` still describes a mirrored mono spectrum. This spec wins until the Readme is updated.
 
 ### Rendering Pipeline
 1. Apply fade to the previous frame (everything except the background) by fade percentage
@@ -36,7 +38,7 @@ A circular spectrum visualization inspired by Milkdrop from Winamp. Features a r
 - Persisted as `circleGradientCycle` (float, seconds per full cycle, 0.2-5.0, default 5.0).
 
 ## Audio Data
-- **Primary Source**: SpectrumNormalized[256] or SpectrumHighestSample[256]
+- **Primary Source**: `Left.VolumeAdjusted` and `Right.VolumeAdjusted`
 - **Smoothing**: 3-sample rolling average
 - **Peak Mode**: Toggle between inside and outside of circle
 

@@ -126,7 +126,7 @@ Handle edge cases (i=0 and i=255) appropriately. Each channel is smoothed on its
 
 ## Data Usage
 - Primary data source: `Left` / `Right`, field chosen by `W`
-- The stereo data has no raw form, so `useNormalized` does not apply
+- The data has no raw form: every field is already volume adjusted
 - `playing` is not used to pause updates - the bottom line keeps being drawn, silence just gives a flat line
 
 ## Integration

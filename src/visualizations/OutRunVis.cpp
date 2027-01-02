@@ -396,7 +396,7 @@ void OutRunVis::RenderTerrain(const Palette& palette) {
     }
 }
 
-void OutRunVis::Update(float deltaTime, const AudioData& audioData, bool useNormalized,
+void OutRunVis::Update(float deltaTime, const AudioData& audioData,
                        ID3D11Buffer* vertexBuffer, ID3D11InputLayout* inputLayout,
                        ID3D11VertexShader* vertexShader, ID3D11PixelShader* pixelShader) {
     // Avoid a burst of identical rows after a stall (window drag, startup)

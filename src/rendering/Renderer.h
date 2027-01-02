@@ -41,8 +41,8 @@ private:
     ID3D11Buffer* m_vertexBuffer = nullptr;
 
     // Visualization State
-    enum class Visualization { Spectrum, LineFader, Spectrum2, Circle, OutRun, LineRacer };
-    Visualization m_currentVis = Visualization::Spectrum;
+    enum class Visualization { LineFader, Spectrum, Circle, OutRun, LineRacer };
+    Visualization m_currentVis = Visualization::LineFader;
 
     // Visualization instances
     std::unique_ptr<BaseVisualization> m_visualizations[Config::VIS_COUNT];
@@ -63,7 +63,6 @@ private:
     bool m_showInfo = false;
     bool m_showClock = false;
     bool m_showDisableMenu = false;
-    bool m_useNormalized = true;
     bool m_isFullscreen = false;
     
     // Config

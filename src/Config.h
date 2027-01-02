@@ -9,19 +9,19 @@ public:
     Config();
     
     // Main settings
-    bool useNormalized = true;
     bool isFullscreen = false;
     bool showBackground = false;
     bool clockEnabled = false;
     std::wstring currentBgName;  // File name in Backgrounds/, empty until one has been picked
     
     // Visualization states
-    static constexpr int VIS_COUNT = 6;
-    int currentVis = 0;  // 0=Spectrum, 1=LineFader, 2=Spectrum2, 3=Circle, 4=OutRun, 5=LineRacer
+    static constexpr int VIS_COUNT = 5;
+    int currentVis = 0;  // 0=LineFader, 1=Spectrum, 2=Circle, 3=OutRun, 4=LineRacer
     std::vector<bool> visEnabled;  // Track which visualizations are enabled
     
     // Spectrum settings
     float spectrumDecayRate = 5.0f;
+    int spectrumStereoLayout = 2;  // As lfStereoLayout
     
     // LineFader settings
     int lfScrollSpeed = 5;
@@ -30,10 +30,6 @@ public:
     int lfWeighting = 0;     // 0=Volume Adjusted (default), 1=As Heard, 2=Treble Lifted
     int lfGradient = -1;   // -1=Plain White (default), 0..N-1 = index into gradients.json
     int lfGradientStyle = 0;  // 0=Across Line (default), 1=Solid Colour Cycle
-    
-    // Spectrum2 settings
-    float s2DecayRate = 5.0f;
-    int s2StereoLayout = 2;  // As lfStereoLayout
     
     // Circle settings
     float circleRotationSpeed = 0.1f;  // Rotation speed in degrees per frame

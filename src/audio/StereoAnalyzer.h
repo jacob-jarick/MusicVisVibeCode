@@ -43,6 +43,10 @@ public:
     // Writes both channels. 'seconds' is the time since the previous call, for the auto gain.
     void Analyze(float seconds, ChannelSpectrum& left, ChannelSpectrum& right);
 
+    // The auto gain on VolumeAdjusted and the A-weighted level in dB, as of the last Analyze()
+    float GetGain() const { return 1.0f / m_peak[0]; }
+    float GetLoudness() const { return m_loudness; }
+
     // Forgets buffered audio and recent peaks. The auto gain is kept.
     void Clear();
 
@@ -58,7 +62,8 @@ private:
         float weight[FIELDS];
     };
 
-    void ReadLevels(const std::vector<float>& samples, float* levels);
+    // Fills the bucket levels and returns the channel's A-weighted energy
+    float ReadLevels(const std::vector<float>& samples, float* levels);
 
     int m_size;  // FFT window length
     int m_hop;   // New samples between readings
@@ -69,7 +74,9 @@ private:
     std::vector<float> m_window;
     std::vector<std::complex<float>> m_work;
     std::vector<float> m_magnitudes;
+    std::vector<float> m_loudnessWeights;  // A-weighting per FFT bin, as a power gain
     std::vector<float> m_recent[2][FIELDS];
     Bucket m_buckets[BUCKETS];
     float m_peak[FIELDS] = {0};  // Shared by both channels, so their balance survives
+    float m_loudness = -120.0f;
 };

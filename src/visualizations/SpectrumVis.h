@@ -1,5 +1,6 @@
 #pragma once
 #include "BaseVisualization.h"
+#include "StereoLayout.h"
 
 class SpectrumVis : public BaseVisualization {
 public:
@@ -8,7 +9,7 @@ public:
     
     bool Initialize(ID3D11Device* device, ID3D11DeviceContext* context, int width, int height) override;
     void Cleanup() override;
-    void Update(float deltaTime, const AudioData& audioData, bool useNormalized,
+    void Update(float deltaTime, const AudioData& audioData,
                ID3D11Buffer* vertexBuffer, ID3D11InputLayout* inputLayout,
                ID3D11VertexShader* vertexShader, ID3D11PixelShader* pixelShader) override;
     void HandleInput(WPARAM key) override;
@@ -18,6 +19,7 @@ public:
     void LoadState(class Config& config, int visIndex) override;
 
 private:
-    float m_peakLevels[16] = {0};
-    float m_decayRate = 5.0f;
+    float m_peakLevels[28] = {0};   // Left channel's 14 bars, then the right's, bass first
+    float m_decayRate = 5.0f;       // Segments per second (default: 1 segment every 0.2s)
+    StereoLayout m_layout = DEFAULT_STEREO_LAYOUT;
 };

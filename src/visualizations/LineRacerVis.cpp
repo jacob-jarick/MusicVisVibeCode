@@ -99,16 +99,6 @@ bool LineRacerVis::Initialize(ID3D11Device* device, ID3D11DeviceContext* context
     m_height = height;
     m_aspect = width / (float)height;
 
-    // A-weighting approximates how loud each frequency sounds. Assumes 48 kHz (93.75 Hz per bin).
-    m_weights[0] = 0.0f;
-    for (int i = 1; i < 256; i++) {
-        double f2 = pow(i * 48000.0 / 512.0, 2.0);
-        double response = (12194.0 * 12194.0 * f2 * f2) /
-            ((f2 + 20.6 * 20.6) * sqrt((f2 + 107.7 * 107.7) * (f2 + 737.9 * 737.9)) * (f2 + 12194.0 * 12194.0));
-        double gain = response * 1.2589;  // +2 dB, so 1 kHz is unity
-        m_weights[i] = (float)(gain * gain);
-    }
-
     m_heights.assign((size_t)ceilf(m_aspect / SPACING) + 2, GROUND_MIN);
     m_targetHeight = GROUND_MIN;
     m_smoothedHeight = GROUND_MIN;
@@ -137,24 +127,8 @@ float LineRacerVis::GetScrollSpeed() const {
 }
 
 void LineRacerVis::SampleLoudness(float deltaTime, const AudioData& audioData) {
-    int newFrames = 0;
-    if (m_lastHistoryIndex >= 0) {
-        newFrames = (audioData.historyIndex - m_lastHistoryIndex + 60) % 60;
-    }
-    m_lastHistoryIndex = audioData.historyIndex;
-
-    if (newFrames > 0) {
-        float energy = 0.0f;
-        for (int frame = 0; frame < newFrames; frame++) {
-            const float* spectrum = audioData.History[(audioData.historyIndex - frame + 60) % 60];
-            for (int bin = 1; bin < 256; bin++) {
-                float power = spectrum[bin] * spectrum[bin];  // Spectrum is sqrt(magnitude)
-                energy += power * power * m_weights[bin];
-            }
-        }
-        m_loudness = 10.0f * log10f(energy / newFrames + 1e-12f);
-    }
-    if (!audioData.playing) m_loudness = -120.0f;  // Don't carry the old level over a pause
+    // The engine's loudness is ranged against its own history here, so hills show up at any volume
+    m_loudness = audioData.playing ? audioData.Loudness : -120.0f;
 
     if (m_loudness < SILENCE_DB) {
         m_targetHeight = GROUND_MIN;
@@ -517,12 +491,9 @@ void LineRacerVis::Draw() {
     DrawBuggy(colors, day);
 }
 
-void LineRacerVis::Update(float deltaTime, const AudioData& audioData, bool useNormalized,
+void LineRacerVis::Update(float deltaTime, const AudioData& audioData,
                           ID3D11Buffer* vertexBuffer, ID3D11InputLayout* inputLayout,
                           ID3D11VertexShader* vertexShader, ID3D11PixelShader* pixelShader) {
-    // Loudness is ranged against its own history, so the engine's normalisation is not needed
-    (void)useNormalized;
-
     // Avoid a physics jump after a stall (window drag, startup)
     Simulate(std::min(deltaTime, 0.1f), audioData);
     Draw();

@@ -8,7 +8,7 @@ public:
     
     bool Initialize(ID3D11Device* device, ID3D11DeviceContext* context, int width, int height) override;
     void Cleanup() override;
-    void Update(float deltaTime, const AudioData& audioData, bool useNormalized,
+    void Update(float deltaTime, const AudioData& audioData,
                ID3D11Buffer* vertexBuffer, ID3D11InputLayout* inputLayout,
                ID3D11VertexShader* vertexShader, ID3D11PixelShader* pixelShader) override;
     void HandleInput(WPARAM key) override;

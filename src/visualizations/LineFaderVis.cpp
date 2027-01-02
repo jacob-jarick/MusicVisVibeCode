@@ -17,7 +17,7 @@ void LineFaderVis::Cleanup() {
     m_lines.clear();
 }
 
-void LineFaderVis::Update(float deltaTime, const AudioData& audioData, bool useNormalized,
+void LineFaderVis::Update(float deltaTime, const AudioData& audioData,
                           ID3D11Buffer* vertexBuffer, ID3D11InputLayout* inputLayout,
                           ID3D11VertexShader* vertexShader, ID3D11PixelShader* pixelShader) {
     // Advance the gradient cycle: one full rotation takes kGradientCycleSeconds

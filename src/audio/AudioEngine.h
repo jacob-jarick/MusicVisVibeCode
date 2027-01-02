@@ -9,17 +9,9 @@
 
 struct AudioData {
     bool playing = false;
-    float Spectrum[256] = {0};
-    float History[60][256] = {0};
-    float Scale = 1.0f;
-    float SpectrumNormalized[256] = {0};
-    float HistoryNormalized[60][256] = {0};
-    float SpectrumHighestSample[256] = {0};
-    
-    // Helper for circular buffer index
-    int historyIndex = 0;
+    float Scale = 1.0f;         // Auto gain currently applied to VolumeAdjusted
+    float Loudness = -120.0f;   // dB, A-weighted, both channels, without auto gain
 
-    // Stereo data, replacing the mono fields above one visualization at a time
     ChannelSpectrum Left;
     ChannelSpectrum Right;
 };
@@ -35,8 +27,6 @@ public:
 
 private:
     void AudioThread();
-    void ProcessAudio(const float* buffer, int numFrames);
-    void PerformFFT(std::vector<float>& samples);
     void ClearForSilence();
 
     AudioData m_data;
@@ -46,9 +36,5 @@ private:
     std::condition_variable m_initCv;
     bool m_initDone = false;
     bool m_initOk = false;
-    
-    // Scaling state
-    float m_lastScaleUpdateTime = 0.0f;
     LARGE_INTEGER m_frequency;
-    LARGE_INTEGER m_lastTime;
 };

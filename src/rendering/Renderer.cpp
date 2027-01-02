@@ -1,7 +1,6 @@
 #include "Renderer.h"
-#include "../visualizations/SpectrumVis.h"
 #include "../visualizations/LineFaderVis.h"
-#include "../visualizations/Spectrum2Vis.h"
+#include "../visualizations/SpectrumVis.h"
 #include "../visualizations/CircleVis.h"
 #include "../visualizations/OutRunVis.h"
 #include "../visualizations/LineRacerVis.h"
@@ -242,12 +241,11 @@ bool Renderer::Initialize(HINSTANCE hInstance, int width, int height, int startV
     m_device->CreateSamplerState(&sampDesc, &m_samplerState);
 
     // Initialize visualizations
-    m_visualizations[0] = std::make_unique<SpectrumVis>();
-    m_visualizations[1] = std::make_unique<LineFaderVis>();
-    m_visualizations[2] = std::make_unique<Spectrum2Vis>();
-    m_visualizations[3] = std::make_unique<CircleVis>();
-    m_visualizations[4] = std::make_unique<OutRunVis>();
-    m_visualizations[5] = std::make_unique<LineRacerVis>();
+    m_visualizations[0] = std::make_unique<LineFaderVis>();
+    m_visualizations[1] = std::make_unique<SpectrumVis>();
+    m_visualizations[2] = std::make_unique<CircleVis>();
+    m_visualizations[3] = std::make_unique<OutRunVis>();
+    m_visualizations[4] = std::make_unique<LineRacerVis>();
 
     // Load the shared color gradients (validates gradients.json and repairs the user copy)
     m_gradients.Load();
@@ -405,7 +403,7 @@ void Renderer::Render() {
     int visIndex = (int)m_currentVis;
     if (visIndex >= 0 && visIndex < Config::VIS_COUNT && m_visualizations[visIndex]) {
         m_visualizations[visIndex]->SetBackgroundVisible(drawBackground);
-        m_visualizations[visIndex]->Update(deltaTime, audioData, m_useNormalized,
+        m_visualizations[visIndex]->Update(deltaTime, audioData,
                                           m_vertexBuffer, m_inputLayout,
                                           m_vertexShader, m_pixelShader);
     }
@@ -624,7 +622,7 @@ void Renderer::RenderOSD() {
                   "F11: Toggle Fullscreen\n"
                   "F12: Screenshot to Clipboard\n"
                   "CTRL+D: Reset All Settings\n"
-                  "1-6: Jump to Vis\n"
+                  "1-5: Jump to Vis\n"
                   "Left/Right: Change Vis\n"
                   "ESC: Quit";
 
@@ -648,11 +646,7 @@ void Renderer::RenderOSD() {
         ss << "Playing: " << (audioData.playing ? "Yes" : "No") << "\n\n";
         
         // Show visualization-specific settings and controls
-        if (m_currentVis == Visualization::Spectrum) {
-            ss << "SETTINGS:\n";
-            ss << "Decay Rate: " << m_config.spectrumDecayRate << "\n";
-            ss << "  -/=: Adjust Decay\n";
-        } else if (m_currentVis == Visualization::LineFader) {
+        if (m_currentVis == Visualization::LineFader) {
             ss << "SETTINGS:\n";
             ss << "Scroll Speed: " << m_config.lfScrollSpeed << "\n";
             ss << "  -/=: Adjust Speed\n";
@@ -670,11 +664,11 @@ void Renderer::RenderOSD() {
             const char* gradientStyles[] = {"Across Line", "Solid Colour Cycle"};
             ss << "Style: " << gradientStyles[(m_config.lfGradientStyle == 1) ? 1 : 0] << "\n";
             ss << "  S: Cycle Style\n";
-        } else if (m_currentVis == Visualization::Spectrum2) {
+        } else if (m_currentVis == Visualization::Spectrum) {
             ss << "SETTINGS:\n";
-            ss << "Decay Rate: " << m_config.s2DecayRate << "\n";
+            ss << "Decay Rate: " << m_config.spectrumDecayRate << "\n";
             ss << "  -/=: Adjust Decay\n";
-            ss << "Stereo: " << StereoLayoutName(ToStereoLayout(m_config.s2StereoLayout)) << "\n";
+            ss << "Stereo: " << StereoLayoutName(ToStereoLayout(m_config.spectrumStereoLayout)) << "\n";
             ss << "  M: Cycle Layout\n";
         } else if (m_currentVis == Visualization::Circle) {
             ss << "SETTINGS:\n";
@@ -935,12 +929,11 @@ void Renderer::HandleInput(WPARAM key) {
 
 std::string Renderer::GetVisualizationName(int vis) {
     switch (vis) {
-        case 0: return "Spectrum";
-        case 1: return "LineFader";
-        case 2: return "Spectrum2";
-        case 3: return "Circle";
-        case 4: return "OutRun";
-        case 5: return "LineRacer";
+        case 0: return "LineFader";
+        case 1: return "Spectrum";
+        case 2: return "Circle";
+        case 3: return "OutRun";
+        case 4: return "LineRacer";
         default: return "Unknown";
     }
 }
@@ -970,7 +963,6 @@ int Renderer::GetNextEnabledVis(int currentVis, bool forward) {
 }
 
 void Renderer::LoadConfigIntoState() {
-    m_useNormalized = m_config.useNormalized;
     m_isFullscreen = m_config.isFullscreen;
     // Apply the window mode now; Initialize() has to re-apply it because the window is not shown yet there
     if (m_swapChain && IsWindowVisible(m_hwnd)) {
@@ -1013,7 +1005,6 @@ void Renderer::RestoreBackground() {
 }
 
 void Renderer::SaveStateToConfig() {
-    m_config.useNormalized = m_useNormalized;
     m_config.isFullscreen = m_isFullscreen;
     m_config.showBackground = m_showBackground;
     m_config.clockEnabled = m_showClock;

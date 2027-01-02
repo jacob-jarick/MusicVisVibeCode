@@ -1,6 +1,6 @@
 # OutRun - Agent Manifest
 
-Derived from [Readme.md](Readme.md). Name: `outrun` / `or`, index 4 (number key 5).
+Derived from [Readme.md](Readme.md). Name: `outrun` / `or`, index 3 (number key 4).
 
 Stereo hills and the removal of the `S` and `Z` controls were decided in discussion. `Readme.md` still describes them and a mirrored spectrum; this spec wins until the Readme is updated.
 

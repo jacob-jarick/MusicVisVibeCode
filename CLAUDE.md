@@ -49,9 +49,8 @@ Test builds using CLI arguments to verify the executable doesn't crash:
 ./MusicVisVibeCode.exe --vis outrun --snapshot 2 --timeout 5
 
 # Available visualizations
-./MusicVisVibeCode.exe --vis spectrum --timeout 5
 ./MusicVisVibeCode.exe --vis linefader --timeout 5
-./MusicVisVibeCode.exe --vis spectrum2 --timeout 5
+./MusicVisVibeCode.exe --vis spectrum --timeout 5
 ./MusicVisVibeCode.exe --vis circle --timeout 5
 ./MusicVisVibeCode.exe --vis outrun --timeout 5
 ./MusicVisVibeCode.exe --vis lineracer --timeout 5
@@ -77,7 +76,7 @@ g++ -std=c++17 tests/ScalingTest.cpp -o ScalingTest.exe
 
 1. **Audio Engine** (`src/audio/AudioEngine.{h,cpp}`)
    - Captures system audio via WASAPI
-   - Performs FFT analysis at 60Hz
+   - Performs FFT analysis per channel, about 94 times a second
    - Exposes `AudioData` struct with spectrum data
    - Runs on separate thread
 
@@ -98,18 +97,12 @@ g++ -std=c++17 tests/ScalingTest.cpp -o ScalingTest.exe
 
 The `AudioData` struct is the contract between audio engine and visualizations:
 
-- `bool playing` - True while sound is arriving. False on a silent packet, and after 0.2s with no sound, when the engine also zeroes every spectrum array (visualizations need no stale data checks of their own)
-- `float Spectrum[256]` - Raw spectrum values, `sqrt(|FFT bin|)` - NOT clamped to 0-1
-- `float History[60][256]` - Circular buffer of last 60 frames
-- `float Scale` - Normalization **multiplier** (not a ceiling): `Scale = 1.0 / peak`
-- `float SpectrumNormalized[256]` - `Spectrum * Scale` clamped to 1.0
-- `float HistoryNormalized[60][256]` - `SpectrumNormalized` written into the circular buffer
-- `float SpectrumHighestSample[256]` - Max of last 6 frames per bin
-- `ChannelSpectrum Left, Right` - Stereo data: 256 log spaced buckets (40 Hz - 18 kHz), all 0-1, as `VolumeAdjusted`, `AsHeard` (A-weighted) and `TrebleLifted`, each with a `...RecentPeak`
+- `bool playing` - True while sound is arriving. False on a silent packet, and after 0.2s with no sound, when the engine also zeroes the spectrum data (visualizations need no stale data checks of their own)
+- `float Scale` - Auto gain **multiplier** on `VolumeAdjusted` (`1.0 / peak`), shown on the Info overlay
+- `float Loudness` - dB, A-weighted, both channels, without auto gain; -120 when silent
+- `ChannelSpectrum Left, Right` - 256 log spaced buckets per channel (40 Hz - 18 kHz), all 0-1, as `VolumeAdjusted`, `AsHeard` (A-weighted) and `TrebleLifted`, each with a `...RecentPeak`
 
-**Key Detail**: `History` is a circular buffer using `historyIndex` offset - values are NOT shifted.
-
-**Mono vs stereo**: LineFader, Spectrum2 and OutRun read `Left` / `Right`; the others read the mono fields. Visualizations move to stereo one at a time, then the mono fields go. Stereo analysis lives in `src/audio/StereoAnalyzer.{h,cpp}` (2048 sample FFT, no WASAPI dependency).
+There is no mono data and no frame history; a visualization that needs a history keeps its own. Analysis lives in `src/audio/StereoAnalyzer.{h,cpp}` (2048 sample FFT, no WASAPI dependency).
 
 **AGC (Automatic Gain Control)** (`TrackPeak` in `StereoAnalyzer.h`):
 - `peak = max(peak * e^(-0.10 * dt), frame max, 0.667)`, gain = `1 / peak`
@@ -162,7 +155,7 @@ Global (defined in `Manifest/Manifest.md`):
 - `F12` - Screenshot of the current frame copied to the clipboard
 - `CTRL+D` - Reset all settings to defaults
 - `Left` / `Right` - Previous/next enabled visualization
-- `1-6` - Select visualization 1-6 (only if enabled)
+- `1-5` - Select visualization 1-5 (only if enabled)
 - `ESC` - Quit
 
 `F10` is unbound and swallowed (`WM_SYSKEYDOWN`/`VK_F10` and `WM_SYSCOMMAND`/`SC_KEYMENU` are dropped in `Renderer::WindowProc`) so it never reaches `DefWindowProc`: Windows' menu-activation modal loop blocks the render loop and makes the vis look paused. Main controls are all F-keys plus a single `CTRL+D` chord, so they never collide with the letter/punctuation visualization keys.
@@ -198,5 +191,4 @@ Three mutually exclusive overlays (Help, Info, Clock), plus the disable menu:
 - Always prefix Bash commands with quotes for paths containing spaces
 - The executable is in both root and `build/` after compilation
 - Use visualization names (not numbers) in CLI and code references
-- Circular buffers use index offsets, not array shifting
 - Config auto-saves but can be manually triggered

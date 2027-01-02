@@ -25,7 +25,7 @@ public:
     virtual void Cleanup() = 0;
     
     // Update and render the visualization
-    virtual void Update(float deltaTime, const AudioData& audioData, bool useNormalized, 
+    virtual void Update(float deltaTime, const AudioData& audioData,
                        ID3D11Buffer* vertexBuffer, ID3D11InputLayout* inputLayout,
                        ID3D11VertexShader* vertexShader, ID3D11PixelShader* pixelShader) = 0;
     

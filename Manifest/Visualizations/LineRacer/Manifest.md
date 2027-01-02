@@ -1,6 +1,6 @@
 # LineRacer - Agent Manifest
 
-Derived from [Readme.md](Readme.md). Name: `lineracer` / `lr`, index 5 (number key 6).
+Derived from [Readme.md](Readme.md). Name: `lineracer` / `lr`, index 4 (number key 5).
 
 A 2D side-scrolling physics toy: hills made from the song's loudness scroll right to left, and a small AI driven buggy tries to stay in the middle of the screen. Simplicity first: flat colour shapes only, no sprites or textures. Aesthetics come later.
 
@@ -19,7 +19,7 @@ Distances are in screen heights (`1.0` = window height, `y = 0` at the bottom), 
 ## Terrain
 - A line of points spaced `0.01` apart. At 100% speed it scrolls left at `0.3` per second.
 - A new point is created just past the right edge. **Its height never changes**, it only scrolls left until off screen.
-- **Perceived loudness**: A-weighted energy of the raw spectrum (all new `History` frames since the last render), in dB. Bin frequency assumes 48 kHz. `AudioData` is never modified.
+- **Perceived loudness**: the engine's `Loudness` (A-weighted dB, both channels, no auto gain).
 - **Relative height**: the loudness is placed inside the range of the last 10 seconds (at least 12 dB wide). The middle of the range is the middle height, so hills appear at any volume.
 - Height runs from `0.12` (quiet) to `0.55` (loud), with two stages of smoothing so hills roll instead of spiking. Downhill is smoothed half as much, which gives drop-offs to jump from.
 - Slopes are limited. Falls: `1.6` per unit of distance. Rises: `0.55 + 0.9 * scroll speed`, so faster scrolling allows steeper climbs.

@@ -6,7 +6,7 @@ namespace {
     constexpr float MAX_FREQUENCY = 18000.0f;
     constexpr float MAX_BIN_WIDTH = 25.0f;   // Hz
     constexpr int BASE_SIZE = 2048;
-    constexpr float REFERENCE_SIZE = 512.0f;  // Magnitudes are scaled to match the mono FFT
+    constexpr float REFERENCE_SIZE = 512.0f;  // Magnitudes are scaled to match a 512 point FFT
 
     // Amplitude gain of the A-weighting curve, 1.0 at 1 kHz
     float AWeighting(float frequency) {
@@ -82,6 +82,12 @@ StereoAnalyzer::StereoAnalyzer(int sampleRate) {
     }
 
     const float binWidth = (float)sampleRate / m_size;
+    m_loudnessWeights.assign(m_size / 2, 0.0f);
+    for (int i = 1; i < m_size / 2; i++) {
+        const float gain = AWeighting(i * binWidth);
+        m_loudnessWeights[i] = gain * gain;
+    }
+
     const float step = std::pow(MAX_FREQUENCY / MIN_FREQUENCY, 1.0f / BUCKETS);
     for (int i = 0; i < BUCKETS; i++) {
         const float low = MIN_FREQUENCY * std::pow(step, (float)i);
@@ -110,7 +116,7 @@ bool StereoAnalyzer::AddSample(float left, float right) {
 }
 
 // Square root magnitude of one channel in each log spaced bucket
-void StereoAnalyzer::ReadLevels(const std::vector<float>& samples, float* levels) {
+float StereoAnalyzer::ReadLevels(const std::vector<float>& samples, float* levels) {
     float mean = 0.0f;
     for (float s : samples) mean += s;
     mean /= m_size;
@@ -135,6 +141,10 @@ void StereoAnalyzer::ReadLevels(const std::vector<float>& samples, float* levels
         }
         levels[i] = std::sqrt(magnitude);
     }
+
+    float energy = 0.0f;
+    for (int i = 1; i < m_size / 2; i++) energy += m_magnitudes[i] * m_magnitudes[i] * m_loudnessWeights[i];
+    return energy;
 }
 
 void StereoAnalyzer::Analyze(float seconds, ChannelSpectrum& left, ChannelSpectrum& right) {
@@ -146,8 +156,9 @@ void StereoAnalyzer::Analyze(float seconds, ChannelSpectrum& left, ChannelSpectr
         &ChannelSpectrum::TrebleLiftedRecentPeak};
 
     float levels[2][BUCKETS];
-    ReadLevels(m_samples[0], levels[0]);
-    ReadLevels(m_samples[1], levels[1]);
+    const float leftEnergy = ReadLevels(m_samples[0], levels[0]);
+    const float rightEnergy = ReadLevels(m_samples[1], levels[1]);
+    m_loudness = 10.0f * std::log10((leftEnergy + rightEnergy) * 0.5f + 1e-12f);
 
     ChannelSpectrum* out[2] = {&left, &right};
     for (int f = 0; f < FIELDS; f++) {

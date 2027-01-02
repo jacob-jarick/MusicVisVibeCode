@@ -3,15 +3,10 @@
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <mmreg.h>
-#include <cmath>
-#include <complex>
 #include <iostream>
-
-#define M_PI 3.14159265358979323846
 
 AudioEngine::AudioEngine() : m_running(false) {
     QueryPerformanceFrequency(&m_frequency);
-    QueryPerformanceCounter(&m_lastTime);
 }
 
 AudioEngine::~AudioEngine() {
@@ -107,12 +102,7 @@ void AudioEngine::AudioThread() {
     UINT32 numFramesAvailable;
     DWORD flags;
 
-    // FFT buffer
-    const int FFT_SIZE = 512; // 256 bins
-    std::vector<float> sampleBuffer;
-    sampleBuffer.reserve(FFT_SIZE);
-
-    // Stereo data is analysed separately from the mono mix
+    // Each channel is analysed separately, see StereoAnalyzer
     unsigned long channelMask = 0;
     if (pwfx->wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
         channelMask = reinterpret_cast<WAVEFORMATEXTENSIBLE*>(pwfx)->dwChannelMask;
@@ -153,23 +143,12 @@ void AudioEngine::AudioThread() {
                 quiet = false;
 
                 for (UINT32 i = 0; i < numFramesAvailable; i++) {
-                    // Mix down to mono, and separately to left and right
-                    float sample = 0;
                     float leftSample = 0;
                     float rightSample = 0;
                     for (int c = 0; c < channels; c++) {
                         const float value = pFloatData[i * channels + c];
-                        sample += value;
                         leftSample += value * mix.left[c];
                         rightSample += value * mix.right[c];
-                    }
-                    sample /= channels;
-                    
-                    sampleBuffer.push_back(sample);
-
-                    if (sampleBuffer.size() >= FFT_SIZE) {
-                        PerformFFT(sampleBuffer);
-                        sampleBuffer.clear();
                     }
 
                     if (stereo.AddSample(leftSample, rightSample)) {
@@ -181,6 +160,8 @@ void AudioEngine::AudioThread() {
                         std::lock_guard<std::mutex> lock(m_mutex);
                         m_data.Left = left;
                         m_data.Right = right;
+                        m_data.Scale = stereo.GetGain();
+                        m_data.Loudness = stereo.GetLoudness();
                     }
                 }
             }
@@ -197,7 +178,6 @@ void AudioEngine::AudioThread() {
         QueryPerformanceCounter(&now);
         if (!quiet && SecondsSince(lastSoundTime, now) > 0.2f) {
             quiet = true;
-            sampleBuffer.clear();
             stereo.Clear();
             ClearForSilence();
         }
@@ -217,77 +197,6 @@ void AudioEngine::AudioThread() {
 void AudioEngine::ClearForSilence() {
     std::lock_guard<std::mutex> lock(m_mutex);
     const float scale = m_data.Scale;
-    const int historyIndex = m_data.historyIndex;
     m_data = AudioData{};
     m_data.Scale = scale;
-    m_data.historyIndex = historyIndex;
-}
-
-void AudioEngine::PerformFFT(std::vector<float>& samples) {
-    const int FFT_SIZE = 512;
-    if (samples.size() < FFT_SIZE) return;
-
-    // DC Removal (High-pass filter)
-    float sum = 0.0f;
-    for (float s : samples) sum += s;
-    float mean = sum / samples.size();
-    for (float& s : samples) s -= mean;
-
-    std::vector<std::complex<float>> complexSamples(FFT_SIZE);
-    for (int i = 0; i < FFT_SIZE; i++) {
-        // Apply Hanning window
-        float window = 0.5f * (1.0f - cos(2.0f * M_PI * i / (FFT_SIZE - 1)));
-        complexSamples[i] = samples[i] * window;
-    }
-
-    Fft(complexSamples);
-
-    // Update Data. This runs on the audio thread; the renderer reads snapshots through GetData()
-    std::lock_guard<std::mutex> lock(m_mutex);
-
-    // Update History Index
-    m_data.historyIndex = (m_data.historyIndex + 1) % 60;
-
-    float maxVal = 0.0f;
-
-    for (int i = 0; i < 256; i++) {
-        float magnitude = std::abs(complexSamples[i]);
-        // Logarithmic scaling or simple magnitude? Let's stick to magnitude for now, maybe sqrt
-        magnitude = sqrt(magnitude); 
-        
-        m_data.Spectrum[i] = magnitude;
-        m_data.History[m_data.historyIndex][i] = magnitude;
-
-        if (magnitude > maxVal) maxVal = magnitude;
-    }
-
-    // Auto gain, see TrackPeak
-    LARGE_INTEGER currentTime;
-    QueryPerformanceCounter(&currentTime);
-    float deltaTime = (float)(currentTime.QuadPart - m_lastTime.QuadPart) / m_frequency.QuadPart;
-    m_lastTime = currentTime;
-
-    // m_data.Scale is the Multiplier (1.0 / Peak).
-    // We want to track the Peak.
-    float currentPeak = (m_data.Scale > 0.00001f) ? (1.0f / m_data.Scale) : 1.0f;
-
-    m_data.Scale = 1.0f / TrackPeak(currentPeak, maxVal, deltaTime);
-
-    // Normalize
-    for (int i = 0; i < 256; i++) {
-        m_data.SpectrumNormalized[i] = m_data.Spectrum[i] * m_data.Scale;
-        if (m_data.SpectrumNormalized[i] > 1.0f) m_data.SpectrumNormalized[i] = 1.0f;
-        
-        m_data.HistoryNormalized[m_data.historyIndex][i] = m_data.SpectrumNormalized[i];
-
-        // Calculate Highest Sample
-        float highest = 0.0f;
-        for (int h = 0; h < 6; h++) {
-            int idx = (m_data.historyIndex - h + 60) % 60;
-            if (m_data.HistoryNormalized[idx][i] > highest) {
-                highest = m_data.HistoryNormalized[idx][i];
-            }
-        }
-        m_data.SpectrumHighestSample[i] = highest;
-    }
 }

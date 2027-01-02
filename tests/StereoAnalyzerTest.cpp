@@ -72,6 +72,18 @@ int main() {
         Check(remaining == 0.0f, "Clear forgets old audio", remaining);
     }
 
+    {
+        StereoAnalyzer analyzer(RATE);
+        auto tone = [](int n) { return Tone(1000, 0.5f, n); };
+        Feed(analyzer, left, right, tone, tone);
+        // A half scale 1 kHz tone: LineRacer's silence threshold relies on this scale
+        Check(std::fabs(analyzer.GetLoudness() - 37.9f) < 0.5f, "loudness in dB", analyzer.GetLoudness());
+        float quieter = analyzer.GetLoudness();
+        Feed(analyzer, left, right, tone, [](int) { return 0.0f; });
+        Check(std::fabs(quieter - analyzer.GetLoudness() - 3.0f) < 0.2f, "loudness averages the channels",
+              quieter - analyzer.GetLoudness());
+    }
+
     Check(std::fabs(TrackPeak(2.0f, 0.0f, 1.0f) - 1.81f) < 0.01f, "peak drifts down 10% a second", TrackPeak(2.0f, 0.0f, 1.0f));
     Check(TrackPeak(2.0f, 0.0f, 1000.0f) == 0.667f, "peak stops at the gain limit", TrackPeak(2.0f, 0.0f, 1000.0f));
 

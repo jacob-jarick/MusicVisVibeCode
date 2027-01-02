@@ -39,6 +39,7 @@ bool Config::Load() {
     
     std::string line;
     bool hasCyberValley = false;
+    bool hasSpectrum2 = false;
     while (std::getline(file, line)) {
         // Skip empty lines and comments
         if (line.empty() || line[0] == '#') continue;
@@ -57,8 +58,7 @@ bool Config::Load() {
         value.erase(value.find_last_not_of(" \t") + 1);
         
         // Parse settings
-        if (key == "useNormalized") useNormalized = (value == "1" || value == "true");
-        else if (key == "isFullscreen") isFullscreen = (value == "1" || value == "true");
+        if (key == "isFullscreen") isFullscreen = (value == "1" || value == "true");
         else if (key == "showBackground") showBackground = (value == "1" || value == "true");
         else if (key == "clockEnabled") clockEnabled = (value == "1" || value == "true");
         else if (key == "currentBg") currentBgName = std::filesystem::u8path(value).wstring();
@@ -71,8 +71,10 @@ bool Config::Load() {
         else if (key == "lfWeighting") lfWeighting = std::stoi(value);
         else if (key == "lfGradient") lfGradient = std::stoi(value);
         else if (key == "lfGradientStyle") lfGradientStyle = std::stoi(value);
-        else if (key == "s2DecayRate") s2DecayRate = std::stof(value);
-        else if (key == "s2StereoLayout") s2StereoLayout = std::stoi(value);
+        else if (key == "spectrumStereoLayout") spectrumStereoLayout = std::stoi(value);
+        // Written while Spectrum2 existed; these come after the old Spectrum's keys, so they win
+        else if (key == "s2DecayRate") { spectrumDecayRate = std::stof(value); hasSpectrum2 = true; }
+        else if (key == "s2StereoLayout") spectrumStereoLayout = std::stoi(value);
         else if (key == "circleRotationSpeed") circleRotationSpeed = std::stof(value);
         else if (key == "circleFadeRate") circleFadeRate = std::stof(value);
         else if (key == "circleZoomRate") circleZoomRate = std::stof(value);
@@ -104,6 +106,11 @@ bool Config::Load() {
         if (currentVis == 1) currentVis = 4;  // OutRun replaces it
         else if (currentVis > 1) currentVis--;
     }
+    // The first Spectrum (index 0) was removed and Spectrum2 took its name. Anyone on it gets the new one.
+    if (hasSpectrum2) {
+        if (!visEnabled.empty()) visEnabled.erase(visEnabled.begin());
+        currentVis = (currentVis == 0) ? 1 : currentVis - 1;
+    }
     // Older configs list fewer visualizations
     visEnabled.resize(VIS_COUNT, true);
     if (currentVis < 0 || currentVis >= VIS_COUNT) currentVis = 0;
@@ -129,7 +136,6 @@ bool Config::Save() {
     file << "# MusicVisVibeCode Configuration\n\n";
     
     file << "# Main Settings\n";
-    file << "useNormalized=" << (useNormalized ? "1" : "0") << "\n";
     file << "isFullscreen=" << (isFullscreen ? "1" : "0") << "\n";
     file << "showBackground=" << (showBackground ? "1" : "0") << "\n";
     file << "clockEnabled=" << (clockEnabled ? "1" : "0") << "\n";
@@ -146,7 +152,8 @@ bool Config::Save() {
     file << "\n\n";
     
     file << "# Spectrum Settings\n";
-    file << "spectrumDecayRate=" << spectrumDecayRate << "\n\n";
+    file << "spectrumDecayRate=" << spectrumDecayRate << "\n";
+    file << "spectrumStereoLayout=" << spectrumStereoLayout << "\n\n";
     
     
     file << "# LineFader Settings\n";
@@ -156,10 +163,6 @@ bool Config::Save() {
     file << "lfWeighting=" << lfWeighting << "\n";
     file << "lfGradient=" << lfGradient << "\n";
     file << "lfGradientStyle=" << lfGradientStyle << "\n\n";
-    
-    file << "# Spectrum2 Settings\n";
-    file << "s2DecayRate=" << s2DecayRate << "\n";
-    file << "s2StereoLayout=" << s2StereoLayout << "\n\n";
     
     file << "# Circle Settings\n";
     file << "circleRotationSpeed=" << circleRotationSpeed << "\n";
@@ -189,7 +192,6 @@ bool Config::Save() {
 
 void Config::Reset() {
     // Reset to defaults
-    useNormalized = true;
     isFullscreen = false;
     showBackground = false;
     clockEnabled = false;
@@ -199,6 +201,7 @@ void Config::Reset() {
     visEnabled.assign(VIS_COUNT, true);
 
     spectrumDecayRate = 5.0f;
+    spectrumStereoLayout = 2;
 
     lfScrollSpeed = 5;
     lfFadeStep = 0.10f;
@@ -206,9 +209,6 @@ void Config::Reset() {
     lfWeighting = 0;
     lfGradient = -1;
     lfGradientStyle = 0;
-
-    s2DecayRate = 5.0f;
-    s2StereoLayout = 2;
 
     circleRotationSpeed = 0.1f;
     circleFadeRate = 1.0f;
