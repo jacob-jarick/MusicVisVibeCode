@@ -72,11 +72,7 @@ private:
     // Shared color gradients (gradients.json)
     GradientLibrary m_gradients;
     
-    // Text Rendering
-    ID3D11Texture2D* m_textTexture = nullptr;
-    ID3D11ShaderResourceView* m_textSRV = nullptr;
-    
-    // Clock Rendering (separate from text OSD)
+    // Clock Rendering
     ID3D11Texture2D* m_clockTexture = nullptr;
     ID3D11ShaderResourceView* m_clockSRV = nullptr;
     ID3D11PixelShader* m_clockShader = nullptr;
@@ -84,7 +80,7 @@ private:
     int m_clockWidth = 0;
     int m_clockHeight = 0;
 
-    // Help/Info overlays (clock look at 75% of the clock font)
+    // Help, Info and disable menu overlays (clock look at 75% of the clock font)
     ID3D11Texture2D* m_glowTexture = nullptr;
     ID3D11ShaderResourceView* m_glowSRV = nullptr;
     std::string m_glowText;  // What the texture currently shows
@@ -108,16 +104,15 @@ private:
     void ScanBackgrounds();
     void LoadBackground(int index);
     void LoadRandomBackground();
+    void RestoreBackground();
     
     void HandleInput(WPARAM key);
     void RenderOSD();
     void RenderClock();
-    void UpdateTextTexture(const std::string& text, bool rightAlign = false);
-    void UpdateGlowTexture(const std::string& text, float fontScale, bool rightAlign,
+    void UpdateGlowTexture(const std::string& text, float fontScale, float textOpacity, bool rightAlign,
                            ID3D11Texture2D*& texture, ID3D11ShaderResourceView*& srv,
                            int& outWidth, int& outHeight, std::string& cachedText);
     void DrawGlowQuad(ID3D11ShaderResourceView* srv, int width, int height);
-    void CreateTextResources();
     void SaveSnapshot(const std::string& filename);
     void CopyScreenshotToClipboard();
     

@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
+#include <mmreg.h>
 #include <cmath>
 #include <complex>
 #include <iostream>
@@ -44,27 +45,6 @@ AudioData AudioEngine::GetData() const {
 
 void AudioEngine::Update() {
     // Main thread updates if necessary
-}
-
-// Simple FFT implementation
-void fft(std::vector<std::complex<float>>& x) {
-    const size_t N = x.size();
-    if (N <= 1) return;
-
-    std::vector<std::complex<float>> even(N / 2), odd(N / 2);
-    for (size_t i = 0; i < N / 2; ++i) {
-        even[i] = x[2 * i];
-        odd[i] = x[2 * i + 1];
-    }
-
-    fft(even);
-    fft(odd);
-
-    for (size_t k = 0; k < N / 2; ++k) {
-        std::complex<float> t = std::polar(1.0f, (float)(-2 * M_PI * k / N)) * odd[k];
-        x[k] = even[k] + t;
-        x[k + N / 2] = even[k] - t;
-    }
 }
 
 void AudioEngine::AudioThread() {
@@ -132,6 +112,24 @@ void AudioEngine::AudioThread() {
     std::vector<float> sampleBuffer;
     sampleBuffer.reserve(FFT_SIZE);
 
+    // Stereo data is analysed separately from the mono mix
+    unsigned long channelMask = 0;
+    if (pwfx->wFormatTag == WAVE_FORMAT_EXTENSIBLE) {
+        channelMask = reinterpret_cast<WAVEFORMATEXTENSIBLE*>(pwfx)->dwChannelMask;
+    }
+    const StereoMix mix = StereoMix::For(pwfx->nChannels, channelMask);
+    StereoAnalyzer stereo(pwfx->nSamplesPerSec);
+    ChannelSpectrum left, right;
+
+    LARGE_INTEGER lastStereoTime, lastSoundTime;
+    QueryPerformanceCounter(&lastStereoTime);
+    lastSoundTime = lastStereoTime;
+    bool quiet = true;
+
+    auto SecondsSince = [this](const LARGE_INTEGER& then, const LARGE_INTEGER& now) {
+        return (float)(now.QuadPart - then.QuadPart) / m_frequency.QuadPart;
+    };
+
     while (m_running) {
         hr = pCaptureClient->GetNextPacketSize(&packetLength);
         if (FAILED(hr)) break;
@@ -151,11 +149,19 @@ void AudioEngine::AudioThread() {
                 float* pFloatData = (float*)pData;
                 int channels = pwfx->nChannels;
 
+                QueryPerformanceCounter(&lastSoundTime);
+                quiet = false;
+
                 for (UINT32 i = 0; i < numFramesAvailable; i++) {
-                    // Mix down to mono
+                    // Mix down to mono, and separately to left and right
                     float sample = 0;
+                    float leftSample = 0;
+                    float rightSample = 0;
                     for (int c = 0; c < channels; c++) {
-                        sample += pFloatData[i * channels + c];
+                        const float value = pFloatData[i * channels + c];
+                        sample += value;
+                        leftSample += value * mix.left[c];
+                        rightSample += value * mix.right[c];
                     }
                     sample /= channels;
                     
@@ -165,6 +171,17 @@ void AudioEngine::AudioThread() {
                         PerformFFT(sampleBuffer);
                         sampleBuffer.clear();
                     }
+
+                    if (stereo.AddSample(leftSample, rightSample)) {
+                        LARGE_INTEGER now;
+                        QueryPerformanceCounter(&now);
+                        stereo.Analyze(SecondsSince(lastStereoTime, now), left, right);
+                        lastStereoTime = now;
+
+                        std::lock_guard<std::mutex> lock(m_mutex);
+                        m_data.Left = left;
+                        m_data.Right = right;
+                    }
                 }
             }
 
@@ -173,6 +190,16 @@ void AudioEngine::AudioThread() {
 
             hr = pCaptureClient->GetNextPacketSize(&packetLength);
             if (FAILED(hr)) break;
+        }
+
+        // Loopback capture stops delivering packets when nothing plays, so stale data means silence
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        if (!quiet && SecondsSince(lastSoundTime, now) > 0.2f) {
+            quiet = true;
+            sampleBuffer.clear();
+            stereo.Clear();
+            ClearForSilence();
         }
         
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -185,6 +212,15 @@ void AudioEngine::AudioThread() {
     if (pAudioClient) pAudioClient->Release();
     if (pCaptureClient) pCaptureClient->Release();
     CoUninitialize();
+}
+
+void AudioEngine::ClearForSilence() {
+    std::lock_guard<std::mutex> lock(m_mutex);
+    const float scale = m_data.Scale;
+    const int historyIndex = m_data.historyIndex;
+    m_data = AudioData{};
+    m_data.Scale = scale;
+    m_data.historyIndex = historyIndex;
 }
 
 void AudioEngine::PerformFFT(std::vector<float>& samples) {
@@ -204,7 +240,7 @@ void AudioEngine::PerformFFT(std::vector<float>& samples) {
         complexSamples[i] = samples[i] * window;
     }
 
-    fft(complexSamples);
+    Fft(complexSamples);
 
     // Update Data. This runs on the audio thread; the renderer reads snapshots through GetData()
     std::lock_guard<std::mutex> lock(m_mutex);
@@ -225,11 +261,7 @@ void AudioEngine::PerformFFT(std::vector<float>& samples) {
         if (magnitude > maxVal) maxVal = magnitude;
     }
 
-    // Auto-scale Logic
-    // Dynamic Scaling (AGC)
-    // Expansion: If maxVal > currentScale (Peak), snap to it immediately.
-    // Contraction: If maxVal < currentScale (Peak), decay by 5% per second.
-    
+    // Auto gain, see TrackPeak
     LARGE_INTEGER currentTime;
     QueryPerformanceCounter(&currentTime);
     float deltaTime = (float)(currentTime.QuadPart - m_lastTime.QuadPart) / m_frequency.QuadPart;
@@ -239,21 +271,7 @@ void AudioEngine::PerformFFT(std::vector<float>& samples) {
     // We want to track the Peak.
     float currentPeak = (m_data.Scale > 0.00001f) ? (1.0f / m_data.Scale) : 1.0f;
 
-    if (maxVal > currentPeak) {
-        // Expansion (Immediate)
-        currentPeak = maxVal;
-    } else {
-        // Contraction (Gradual)
-        // User wants it to "creep up" (Peak creep down) over 5 seconds.
-        // 50% decay per second.
-        float decay = 0.50f * deltaTime;
-        currentPeak -= (currentPeak * decay);
-    }
-
-    // Safety clamp - Cap Scale at 1.5 (minimum peak of 0.667)
-    if (currentPeak < 0.667f) currentPeak = 0.667f;
-
-    m_data.Scale = 1.0f / currentPeak;
+    m_data.Scale = 1.0f / TrackPeak(currentPeak, maxVal, deltaTime);
 
     // Normalize
     for (int i = 0; i < 256; i++) {

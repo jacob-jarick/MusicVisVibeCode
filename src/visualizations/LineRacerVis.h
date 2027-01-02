@@ -52,9 +52,8 @@ private:
     int m_windowCount = 0;
     int m_windowNext = 0;
     float m_windowTimer = 0.0f;
-    float m_loudness = 0.0f;  // dB
+    float m_loudness = -120.0f;  // dB
     int m_lastHistoryIndex = -1;
-    float m_staleTime = 1.0f;
     float m_targetHeight = 0.0f;
     float m_smoothedHeight = 0.0f;
 

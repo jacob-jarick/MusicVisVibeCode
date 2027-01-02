@@ -89,9 +89,6 @@ private:
     Row m_peak{};            // Loudest value per bucket in the current sampling window
     float m_rowPhase = 0.0f; // 0-1 progress towards the next committed row
 
-    int m_lastHistoryIndex = -1;
-    float m_staleTime = 0.0f;
-
     std::array<float, SIDE_POINTS> m_columnX{};
     std::vector<Star> m_stars;
     std::vector<Vertex> m_vertices;
@@ -105,7 +102,7 @@ private:
 
     float GetLineInterval() const;
     Palette GetPalette() const;
-    Row SampleBuckets(float deltaTime, const AudioData& audioData, bool useNormalized);
+    Row SampleBuckets(const AudioData& audioData, bool useNormalized);
     void AdvanceTerrain(float deltaTime, const Row& sample);
     Profile BuildProfile(const Row& row, unsigned serial) const;
     void UpdateCamera();

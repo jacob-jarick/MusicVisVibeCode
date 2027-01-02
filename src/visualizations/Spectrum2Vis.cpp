@@ -19,67 +19,23 @@ void Spectrum2Vis::Update(float deltaTime, const AudioData& audioData, bool useN
                          ID3D11VertexShader* vertexShader, ID3D11PixelShader* pixelShader) {
     std::vector<Vertex> vertices;
 
-    // 28 bars, 48 segments per bar
+    // 28 bars (14 per channel), 48 segments per bar
     const int numBars = 28;
+    const int barsPerChannel = numBars / 2;
     const int segmentsPerBar = 48;
-    
-    // Helper to calculate bar positions based on mirror mode
-    auto GetBarPositions = [&](int barIndex, float& xStart, float& barWidth) {
-        float totalWidth = 2.0f; // NDC space -1 to 1
-        
-        if (m_mirrorMode == MirrorMode::None) {
-            // No mirror - 28 bars across full width
-            barWidth = totalWidth / numBars;
-            xStart = -1.0f + barIndex * barWidth;
-        } else {
-            // Mirror modes - 28 bars displayed (14 per side, using 14 data sources)
-            barWidth = totalWidth / numBars;
-            
-            if (m_mirrorMode == MirrorMode::BassEdges) {
-                // Bass at edges: bar 0 at left edge, bar 13 at center-left, bar 14 at right edge, bar 27 at center-right
-                if (barIndex < 14) {
-                    // Left side: bass (index 0) on left edge
-                    xStart = -1.0f + barIndex * barWidth;
-                } else {
-                    // Right side: bass (bar 14, data 0) at right edge
-                    xStart = 1.0f - (barIndex - 13) * barWidth;
-                }
-            } else { // BassCenter
-                // Bass in center: bar 0 at center-left, bar 13 at left edge, bar 14 at center-right, bar 27 at right edge
-                if (barIndex < 14) {
-                    // Left side: bass (index 0) toward center
-                    xStart = 0.0f - (barIndex + 1) * barWidth;
-                } else {
-                    // Right side: bass (index 14, using data 0) toward center
-                    int mirrorIndex = barIndex - 14; // 14->0, 15->1, ..., 27->13
-                    xStart = 0.0f + mirrorIndex * barWidth;
-                }
-            }
-        }
-    };
+    const float barWidth = 2.0f / numBars;  // NDC space -1 to 1
     
     float gap = 0.005f;
     
     for (int i = 0; i < numBars; i++) {
-        // Determine data source index for mirror modes
-        int dataIndex = i;
-        if (m_mirrorMode != MirrorMode::None && i >= 14) {
-            // Mirror modes: bars 14-27 use same data as bars 0-13
-            dataIndex = i - 14;
-        }
-        
-        // Data curation: Use bins 0-223 (224 bins), divided into 28 buckets = 8 bins per bucket
-        // In mirror mode, only use first 14 buckets (112 bins)
+        const int channel = i / barsPerChannel;  // 0 = left
+        const int band = i % barsPerChannel;     // 0 = bass
+        const float* values = (channel == 0) ? audioData.Left.VolumeAdjusted : audioData.Right.VolumeAdjusted;
+
+        // Each bar shows the highest of its share of the 256 buckets
         float barValue = 0.0f;
-        int binsPerBucket = (m_mirrorMode == MirrorMode::None) ? 8 : 16;
-        int maxBinIndex = (m_mirrorMode == MirrorMode::None) ? 224 : 224;
-        
-        for (int j = 0; j < binsPerBucket; j++) {
-            int binIndex = dataIndex * binsPerBucket + j;
-            if (binIndex < maxBinIndex) {
-                float val = audioData.SpectrumNormalized[binIndex];
-                if (val > barValue) barValue = val;
-            }
+        for (int bucket = band * 256 / barsPerChannel; bucket < (band + 1) * 256 / barsPerChannel; bucket++) {
+            barValue = std::max(barValue, values[bucket]);
         }
         
         // Scale to 48 segments
@@ -94,9 +50,9 @@ void Spectrum2Vis::Update(float deltaTime, const AudioData& audioData, bool useN
             if (m_peakLevels[i] < 0.0f) m_peakLevels[i] = 0.0f;
         }
 
-        // Calculate bar position
-        float xStart, barWidth;
-        GetBarPositions(i, xStart, barWidth);
+        // Calculate bar position: left channel in the left half, right channel in the right half
+        const int column = BassOnLeft(m_layout, channel) ? band : barsPerChannel - 1 - band;
+        const float xStart = -1.0f + channel + column * barWidth;
         
         float w = barWidth - 2 * gap;
         float h = 2.0f / segmentsPerBar;
@@ -195,25 +151,18 @@ void Spectrum2Vis::HandleInput(WPARAM key) {
     } else if (key == VK_OEM_PLUS || key == VK_ADD) {
         m_decayRate = std::min(20.0f, m_decayRate + 0.5f);
     } else if (key == 'M') {
-        // Cycle through mirror modes
-        if (m_mirrorMode == MirrorMode::None) {
-            m_mirrorMode = MirrorMode::BassEdges;
-        } else if (m_mirrorMode == MirrorMode::BassEdges) {
-            m_mirrorMode = MirrorMode::BassCenter;
-        } else {
-            m_mirrorMode = MirrorMode::None;
-        }
+        m_layout = NextStereoLayout(m_layout);
     }
 }
 
 std::string Spectrum2Vis::GetHelpText() const {
     return "-/=: Adjust Decay\n"
-           "M: Cycle Mirror Mode";
+           "M: Cycle Stereo Layout";
 }
 
 void Spectrum2Vis::ResetToDefaults() {
     m_decayRate = 5.0f;
-    m_mirrorMode = MirrorMode::BassEdges;
+    m_layout = DEFAULT_STEREO_LAYOUT;
     for (int i = 0; i < 28; i++) {
         m_peakLevels[i] = 0.0f;
     }
@@ -221,10 +170,10 @@ void Spectrum2Vis::ResetToDefaults() {
 
 void Spectrum2Vis::SaveState(Config& config, int visIndex) {
     config.s2DecayRate = m_decayRate;
-    config.s2MirrorMode = (int)m_mirrorMode;
+    config.s2StereoLayout = (int)m_layout;
 }
 
 void Spectrum2Vis::LoadState(Config& config, int visIndex) {
     m_decayRate = config.s2DecayRate;
-    m_mirrorMode = (MirrorMode)config.s2MirrorMode;
+    m_layout = ToStereoLayout(config.s2StereoLayout);
 }

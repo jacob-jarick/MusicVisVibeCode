@@ -2,6 +2,7 @@
 #include <vector>
 #include <cmath>
 #include <iomanip>
+#include "../src/audio/StereoAnalyzer.h"
 
 // Mocking the state
 struct AudioData {
@@ -29,20 +30,7 @@ int main() {
         // We want to track the Peak.
         float currentPeak = (m_data.Scale > 0.00001f) ? (1.0f / m_data.Scale) : 1.0f;
 
-        if (maxVal > currentPeak) {
-            // Expansion (Immediate)
-            currentPeak = maxVal;
-        } else {
-            // Contraction (Gradual)
-            // User wants it to "creep up" (Peak creep down) over 5 seconds.
-            // Try 50% decay per second.
-            float decay = 0.50f * dt;
-            currentPeak -= (currentPeak * decay);
-        }
-
-        // Safety clamp
-        if (currentPeak < 0.0001f) currentPeak = 0.0001f;
-
+        currentPeak = TrackPeak(currentPeak, maxVal, dt);
         m_data.Scale = 1.0f / currentPeak;
         // --- LOGIC END ---
 

@@ -4,14 +4,6 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-float BinValue(const AudioData& audioData, bool useNormalized, int bin) {
-    if (bin < 0) bin = 0;
-    if (bin > 255) bin = 255;
-    return useNormalized ? audioData.SpectrumNormalized[bin] : audioData.Spectrum[bin];
-}
-}  // namespace
-
 bool LineFaderVis::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, int width, int height) {
     m_device = device;
     m_context = context;
@@ -35,11 +27,16 @@ void LineFaderVis::Update(float deltaTime, const AudioData& audioData, bool useN
     // Smoothed spectrum (rolling average of 3) for the new line at the bottom of the screen
     Line newLine;
     newLine.phase = m_phase;
-    for (int i = 0; i < kBins; i++) {
-        float val = BinValue(audioData, useNormalized, i);
-        float prev = (i > 0) ? BinValue(audioData, useNormalized, i - 1) : val;
-        float next = BinValue(audioData, useNormalized, i + 1);
-        newLine.y[i] = (prev + val + next) / 3.0f;
+    const ChannelSpectrum* channels[2] = { &audioData.Left, &audioData.Right };
+    for (int c = 0; c < 2; c++) {
+        const float* values = (m_weighting == Weighting::AsHeard)      ? channels[c]->AsHeard
+                            : (m_weighting == Weighting::TrebleLifted) ? channels[c]->TrebleLifted
+                                                                       : channels[c]->VolumeAdjusted;
+        for (int i = 0; i < kBins; i++) {
+            float prev = values[std::max(i - 1, 0)];
+            float next = values[std::min(i + 1, kLastBin)];
+            newLine.y[c][i] = (prev + values[i] + next) / 3.0f;
+        }
     }
     m_lines.push_front(newLine);
     while ((int)m_lines.size() > kMaxLines) {
@@ -114,39 +111,32 @@ void LineFaderVis::Update(float deltaTime, const AudioData& audioData, bool useN
             edge.w = alpha;
         };
 
-        // Draw one smoothed spectrum segment. t follows the bin index, so bass is at t = 0 and
-        // both halves of a mirrored line get the same colours.
-        auto DrawSegment = [&](int i, float x1, float x2) {
-            float y1 = baseY + yOffset + line.y[i] * scaleHeight;
-            float y2 = baseY + yOffset + line.y[i + 1] * scaleHeight;
+        // t follows the bucket index, so bass is at t = 0 and both channels get the same colours
+        auto DrawSegment = [&](float x1, float y1, int bin1, float x2, float y2, int bin2) {
             XMFLOAT4 core1, edge1, core2, edge2;
-            LineColors(i, core1, edge1);
-            LineColors(i + 1, core2, edge2);
-            DrawLineSegment(x1, y1, x2, y2, core1, edge1, core2, edge2);
+            LineColors(bin1, core1, edge1);
+            LineColors(bin2, core2, edge2);
+            DrawLineSegment(x1, baseY + yOffset + y1 * scaleHeight, x2, baseY + yOffset + y2 * scaleHeight,
+                            core1, edge1, core2, edge2);
         };
 
-        if (m_mirrorMode == MirrorMode::None) {
-            // No mirror - full spectrum across screen (using first 224 bins, dropping high end)
+        // Left channel across the left half of the screen, right channel across the right half
+        for (int c = 0; c < 2; c++) {
+            const float start = -1.0f + c;
+            const bool bassOnLeft = BassOnLeft(m_layout, c);
+            auto X = [&](int bin) {
+                float t = (float)bin / (float)kLastBin;
+                return start + (bassOnLeft ? t : 1.0f - t);
+            };
             for (int i = 0; i < kLastBin; i++) {
-                DrawSegment(i, -1.0f + (float)i / (float)kLastBin * 2.0f, -1.0f + (float)(i + 1) / (float)kLastBin * 2.0f);
-            }
-        } else if (m_mirrorMode == MirrorMode::BassEdges) {
-            // Bass at edges - mirror at center
-            for (int i = 0; i < kLastBin; i++) {  // Left half: normal spectrum
-                DrawSegment(i, -1.0f + (float)i / (float)kLastBin, -1.0f + (float)(i + 1) / (float)kLastBin);
-            }
-            for (int i = 0; i < kLastBin; i++) {  // Right half: flipped spectrum
-                DrawSegment(i, 1.0f - (float)i / (float)kLastBin, 1.0f - (float)(i + 1) / (float)kLastBin);
-            }
-        } else {  // BassCenter
-            // Bass in center - mirror at edges
-            for (int i = 0; i < kLastBin; i++) {  // Left half: flipped spectrum
-                DrawSegment(i, 0.0f - (float)i / (float)kLastBin, 0.0f - (float)(i + 1) / (float)kLastBin);
-            }
-            for (int i = 0; i < kLastBin; i++) {  // Right half: normal spectrum
-                DrawSegment(i, 0.0f + (float)i / (float)kLastBin, 0.0f + (float)(i + 1) / (float)kLastBin);
+                DrawSegment(X(i), line.y[c][i], i, X(i + 1), line.y[c][i + 1], i + 1);
             }
         }
+
+        // Join the halves in the middle so it reads as one line
+        const int leftEnd = BassOnLeft(m_layout, 0) ? kLastBin : 0;
+        const int rightStart = BassOnLeft(m_layout, 1) ? 0 : kLastBin;
+        DrawSegment(0.0f, line.y[0][leftEnd], leftEnd, 0.0f, line.y[1][rightStart], rightStart);
     };
 
     // Draw the trail oldest first so the newest line ends up on top.
@@ -183,14 +173,10 @@ void LineFaderVis::HandleInput(WPARAM key) {
     } else if (key == VK_OEM_PLUS || key == VK_ADD) {
         m_scrollSpeed = std::min(50, m_scrollSpeed + 1);  // Maximum 50 pixels
     } else if (key == 'M') {
-        // Cycle through mirror modes
-        if (m_mirrorMode == MirrorMode::None) {
-            m_mirrorMode = MirrorMode::BassEdges;
-        } else if (m_mirrorMode == MirrorMode::BassEdges) {
-            m_mirrorMode = MirrorMode::BassCenter;
-        } else {
-            m_mirrorMode = MirrorMode::None;
-        }
+        m_layout = NextStereoLayout(m_layout);
+    } else if (key == 'W') {
+        // Cycle: Volume Adjusted -> As Heard -> Treble Lifted
+        m_weighting = (Weighting)(((int)m_weighting + 1) % 3);
     } else if (key == 'G') {
         // Cycle: Plain White (-1) -> each gradient in gradients.json -> back to Plain White
         int count = m_gradients ? m_gradients->GetCount() : 0;
@@ -210,7 +196,8 @@ void LineFaderVis::HandleInput(WPARAM key) {
 std::string LineFaderVis::GetHelpText() const {
     return ",/.: Adjust Fade\n"
            "-/=: Adjust Scroll Speed\n"
-           "M: Cycle Mirror Mode\n"
+           "M: Cycle Stereo Layout\n"
+           "W: Cycle Weighting\n"
            "G: Cycle Gradient\n"
            "S: Cycle Gradient Style";
 }
@@ -218,7 +205,8 @@ std::string LineFaderVis::GetHelpText() const {
 void LineFaderVis::ResetToDefaults() {
     m_scrollSpeed = 5;
     m_fadeStep = 0.10f;
-    m_mirrorMode = MirrorMode::BassEdges;
+    m_layout = DEFAULT_STEREO_LAYOUT;
+    m_weighting = Weighting::VolumeAdjusted;
     m_gradient = -1;
     m_gradientStyle = GradientStyle::AcrossLine;
 }
@@ -226,7 +214,8 @@ void LineFaderVis::ResetToDefaults() {
 void LineFaderVis::SaveState(Config& config, int visIndex) {
     config.lfScrollSpeed = m_scrollSpeed;
     config.lfFadeStep = m_fadeStep;
-    config.lfMirrorMode = (int)m_mirrorMode;
+    config.lfStereoLayout = (int)m_layout;
+    config.lfWeighting = (int)m_weighting;
     config.lfGradient = m_gradient;
     config.lfGradientStyle = (int)m_gradientStyle;
 }
@@ -234,7 +223,10 @@ void LineFaderVis::SaveState(Config& config, int visIndex) {
 void LineFaderVis::LoadState(Config& config, int visIndex) {
     m_scrollSpeed = config.lfScrollSpeed;
     m_fadeStep = std::min(kMaxFadeStep, std::max(kMinFadeStep, config.lfFadeStep));
-    m_mirrorMode = (MirrorMode)config.lfMirrorMode;
+    m_layout = ToStereoLayout(config.lfStereoLayout);
+    m_weighting = (config.lfWeighting >= 0 && config.lfWeighting < 3)
+                ? (Weighting)config.lfWeighting
+                : Weighting::VolumeAdjusted;
     m_gradient = config.lfGradient;
     m_gradientStyle = (config.lfGradientStyle == (int)GradientStyle::SolidColourCycle)
                     ? GradientStyle::SolidColourCycle

@@ -62,6 +62,13 @@ Test builds using CLI arguments to verify the executable doesn't crash:
 
 **IMPORTANT**: When testing new visualizations, use the visualization NAME (e.g., "linefader") not its number. Always include the `--timeout` option.
 
+Audio analysis has standalone tests (run from the repo root, each prints its results):
+
+```bash
+g++ -std=c++17 tests/StereoAnalyzerTest.cpp src/audio/StereoAnalyzer.cpp -o StereoAnalyzerTest.exe
+g++ -std=c++17 tests/ScalingTest.cpp -o ScalingTest.exe
+```
+
 **Snapshot Feature**: Use `--snapshot <seconds>` to automatically save a PNG screenshot after N seconds. This is useful for debugging visual updates without manually taking screenshots. The snapshot time should be shorter than the timeout value.
 
 ## Architecture
@@ -91,21 +98,23 @@ Test builds using CLI arguments to verify the executable doesn't crash:
 
 The `AudioData` struct is the contract between audio engine and visualizations:
 
-- `bool playing` - True while the last captured WASAPI packet had sound in it (False when the packet is flagged silent). There is no 3-second timer: with nothing playing, loopback sends no packets, so `playing` and the spectrum keep their last values
+- `bool playing` - True while sound is arriving. False on a silent packet, and after 0.2s with no sound, when the engine also zeroes every spectrum array (visualizations need no stale data checks of their own)
 - `float Spectrum[256]` - Raw spectrum values, `sqrt(|FFT bin|)` - NOT clamped to 0-1
 - `float History[60][256]` - Circular buffer of last 60 frames
 - `float Scale` - Normalization **multiplier** (not a ceiling): `Scale = 1.0 / peak`
 - `float SpectrumNormalized[256]` - `Spectrum * Scale` clamped to 1.0
 - `float HistoryNormalized[60][256]` - `SpectrumNormalized` written into the circular buffer
 - `float SpectrumHighestSample[256]` - Max of last 6 frames per bin
+- `ChannelSpectrum Left, Right` - Stereo data: 256 log spaced buckets (40 Hz - 18 kHz), all 0-1, as `VolumeAdjusted`, `AsHeard` (A-weighted) and `TrebleLifted`, each with a `...RecentPeak`
 
 **Key Detail**: `History` is a circular buffer using `historyIndex` offset - values are NOT shifted.
 
-**AGC (Automatic Gain Control)** (`AudioEngine.cpp`, `PerformFFT`):
-- **Expansion**: If the frame's max raw `Spectrum` exceeds the tracked `peak`, `peak` snaps to it
-- **Contraction**: Otherwise `peak -= peak * 0.50 * dt` (50% per second, ~2s time constant)
-- **Ceiling**: `peak` is clamped to a minimum of 0.667, so `Scale <= 1.5`
-- There is no `MIN_SCALE` floor in the code
+**Mono vs stereo**: LineFader and Spectrum2 read `Left` / `Right`; the others read the mono fields. Visualizations move to stereo one at a time, then the mono fields go. Stereo analysis lives in `src/audio/StereoAnalyzer.{h,cpp}` (2048 sample FFT, no WASAPI dependency).
+
+**AGC (Automatic Gain Control)** (`TrackPeak` in `StereoAnalyzer.h`):
+- `peak = max(peak * e^(-0.10 * dt), frame max, 0.667)`, gain = `1 / peak`
+- The peak jumps up at once and drifts down about 10% a second; the gain never exceeds 1.5
+- Left and Right share one gain per field so their balance survives
 
 **Threading**: the capture thread updates `AudioData` under a mutex; `GetData()` returns a mutex-protected copy (snapshot). `Initialize()` waits for the capture thread's WASAPI setup and returns false if it fails.
 
@@ -174,15 +183,15 @@ Visualizations receive these resources in their `Update()` method and write vert
 
 - Loaded from `Backgrounds/` directory (copied next to the exe by the build; resolved relative to the working directory)
 - Scaled to cover screen (cropped, not stretched)
-- Selected randomly on startup if available
+- The saved image (by file name) and the on/off state are restored on startup; a random one is picked if none is saved or the file is gone
 - Managed by `Renderer` using GDI+ for image loading
 
 ## OSD (On-Screen Display)
 
-Three mutually exclusive overlays (Help, Info, Clock):
+Three mutually exclusive overlays (Help, Info, Clock), plus the disable menu:
 - Positioned top-right
-- Help and Info are rendered to a texture using GDI, on a semi-transparent black box
-- The clock has its own texture and pixel shader: 70% opaque text with a soft black halo, no box. It is hidden while another overlay is open
+- All share one look: text with a soft black halo, no box. Menus are 80% opaque, the clock 60% with a larger font
+- The clock has its own texture and is hidden while another overlay is open
 
 ## Important Notes
 

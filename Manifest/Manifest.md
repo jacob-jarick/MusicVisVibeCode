@@ -6,63 +6,96 @@ This document serves as the primary specification for the AI agent to implement 
 - Always rebuild on code updates.
 - Always invoke CMake by full path: `"C:\Program Files\CMake\bin\cmake.exe"` (v4.2.1 here). Never run a bare `cmake`: `C:\Strawberry\c\bin` comes first on this machine's PATH and contains Strawberry Perl's own, older CMake (3.29.2), so a bare `cmake` resolves to that one. Strawberry's `g++` and `mingw32-make` are the expected MinGW toolchain here (they are what `build/CMakeCache.txt` records) - only Strawberry's CMake is off limits.
 - Always sync from updated `Readme.md` files to `Manifest.md` files in same directory.
+- `Readme.md` files belong to the human: plain simple English, high level. Technical detail goes in `Manifest.md`.
+- Test every build: run visualizations by name with `--vis <name> --timeout <sec>` (see `--help`) and check the app does not crash.
 
 ## Project Overview
 A music visualization application using C++, WASAPI for audio capture, and DirectX for rendering.
 
 ## Technology Stack
-- **Language**: C++
-- **Audio Capture**: Windows Audio Session API (WASAPI)
-- **Graphics**: DirectX (Version 11 or 12 recommended)
-- **Build System**: CMake (Recommended for VS Code integration)
+- **Language**: C++17
+- **Audio Capture**: Windows Audio Session API (WASAPI), loopback
+- **Graphics**: DirectX 11
+- **Build System**: CMake with MinGW
 
 ## Architecture
 
 ### 1. Audio Analyzing Engine
 **Responsibility**: Capture system audio, process FFT, and expose data to visualizations.
-**Performance**: One FFT per 512 captured samples (about 94 Hz at 48 kHz).
+The engine keeps two sets of data side by side:
 
-**Data Structure**:
-The engine must expose a struct/class with the following accessible data:
+- **Mono** (the original fields): all channels mixed down, evenly spaced FFT bins. Used by Spectrum, Circle, OutRun and LineRacer.
+- **Stereo** (`Left` / `Right`): log spaced buckets. Used by LineFader and Spectrum2.
 
-- `bool playing`: True while the most recent captured audio packet contained sound, False when WASAPI reports that packet as `AUDCLNT_BUFFERFLAGS_SILENT`. There is no hold timer: when nothing is playing, loopback capture stops delivering packets, so `playing` (and the spectrum) simply keep their last values. Visualizations that need "no audio" handling must detect stale data themselves (see OutRun).
-- `float Spectrum[256]`: Current spectrum values — `sqrt(|FFT bin|)` from a 512-point Hann-windowed, DC-removed FFT. Not clamped; raw values can exceed 1.0 (the AGC multiplier is what brings the loudest bin to 1.0).
-- `float History[60][256]`: Circular buffer of last 60 spectrum frames.
-  - `History[0]` is the most recent.
-  - `History[59]` is the oldest.
-  - Implementation should use an index offset rather than shifting array values.
-- `float Scale`: Normalization **multiplier** (not a ceiling): `Scale = 1.0 / peak`, where `peak` is the tracked AGC peak. Capped at 1.5 (see Scaling Logic below); no lower bound.
-- `float SpectrumNormalized[256]`: `Spectrum` values normalized by `Scale`.
-- `float HistoryNormalized[60][256]`: `History` values normalized by `Scale`.
-- `float SpectrumHighestSample[256]`: For each frequency bin, the maximum value from the last 6 frames of `HistoryNormalized`.
+Visualizations move from mono to stereo one at a time. The mono fields are deleted once nothing reads them; a visualization moving over combines `Left` and `Right` itself.
+
+**Mono data**:
+
+- `bool playing`: True while sound is arriving. False when WASAPI reports a packet as `AUDCLNT_BUFFERFLAGS_SILENT`, and after 0.2s without sound (see Silence below).
+- `float Spectrum[256]`: Current spectrum values — `sqrt(|FFT bin|)` from a 512-point Hann-windowed, DC-removed FFT (one per 512 samples, about 94 Hz at 48 kHz). Not clamped; raw values can exceed 1.0 (the AGC multiplier is what brings the loudest bin to 1.0).
+- `float History[60][256]`: Circular buffer of the last 60 spectrum frames. `historyIndex` points at the newest: frame `n` steps back is `History[(historyIndex - n + 60) % 60]`. Values are never shifted.
+- `float Scale`: Normalization **multiplier** (not a ceiling): `Scale = 1.0 / peak`, where `peak` is the tracked AGC peak. Capped at 1.5 (see Auto gain below); no lower bound.
+- `float SpectrumNormalized[256]`: `Spectrum * Scale`, clamped to 1.0.
+- `float HistoryNormalized[60][256]`: `History` normalized by `Scale`, same circular indexing.
+- `float SpectrumHighestSample[256]`: For each bin, the maximum of the last 6 frames of `HistoryNormalized`.
+
+**Stereo data** — `ChannelSpectrum Left, Right`, each holding 256 buckets from low to high, all 0-1:
+
+| Field | Meaning |
+| --- | --- |
+| `VolumeAdjusted` | Auto gain applied: quiet songs are turned up |
+| `AsHeard` | A-weighted (how ears hear each pitch), then auto gain |
+| `TrebleLifted` | +3 dB per octave so music looks even, then auto gain |
+| `VolumeAdjustedRecentPeak`, `AsHeardRecentPeak`, `TrebleLiftedRecentPeak` | Highest of the last 6 readings of the field above |
+
+`AsHeard` and `TrebleLifted` exist side by side so they can be compared by eye and ear in LineFader (`W`). Once one is chosen, the other is removed. There is no 60 frame history for stereo data.
+
+**Stereo analysis** (`src/audio/StereoAnalyzer.{h,cpp}`):
+- FFT of 2048 samples per channel, a new result every quarter window (512 samples, about 94 Hz at 48 kHz). Above about 51 kHz the window doubles until bins are at most 25 Hz wide.
+- DC removed, Hann window. Magnitudes are scaled to match the 512 point FFT, then square rooted, so values share the mono units.
+- 256 buckets spaced logarithmically from 40 Hz to 18 kHz. A bucket takes the interpolated value at its centre frequency, or any higher bin that falls inside it. Buckets above half the sample rate are 0.
+- Weighting is applied per bucket to the magnitude (before the square root). `TrebleLifted` is unity at 1 kHz.
+- Downmix: front left is Left and front right is Right. Mono devices feed both. On surround devices the centre, LFE and rear centre go to both sides and the side / rear speakers to their own side, all at 0.707.
+- Left and Right **share one gain** per field, so the balance between them survives. Each of the three fields has its own gain.
+
+**Silence**: after 0.2s with no sound (loopback capture stops delivering packets when nothing plays) the engine sets `playing` to false and zeroes the spectrum, history, highest sample and stereo arrays. Visualizations do not need their own stale data checks.
+
+**Auto gain** (`TrackPeak` in `src/audio/StereoAnalyzer.h`, used by the mono and stereo data):
+- `peak = max(peak * e^(-0.10 * deltaTime), loudest value this frame, 0.667)` and the gain is `1 / peak`.
+- **Louder**: the peak jumps up at once.
+- **Quieter**: the peak drifts down by about 10% per second. Values are square roots, so the gain climbs about 1.7 dB per second: a passage 12 dB quieter takes about 7 seconds to reach full height.
+- **Limit**: the peak never drops below `0.667`, so the gain never exceeds 1.5. There is no lower limit on the gain.
+- `tests/ScalingTest.cpp` models the same logic.
 
 **Threading**: The capture thread updates `AudioData` under a mutex; `GetData()` returns a copy taken under that lock. `Initialize()` waits for the capture thread's WASAPI setup and returns false if it failed.
 
-**Scaling Logic (AGC)** — as implemented in `src/audio/AudioEngine.cpp` (`PerformFFT`):
-- The engine tracks a **peak** (`peak = 1 / Scale`, recovered from `Scale` each frame) and exposes its reciprocal as `Scale`. Normalization is `SpectrumNormalized = clamp(Spectrum * Scale, 0, 1)`.
-- **Expansion (Immediate)**: If the frame's maximum raw `Spectrum` value exceeds `peak`, `peak` snaps to that value immediately.
-- **Contraction (Gradual)**: Otherwise `peak -= peak * 0.50 * deltaTime` — 50% per second, i.e. an exponential decay with a roughly 2 second time constant. `deltaTime` is measured between FFT frames.
-- **Ceiling**: `peak` is clamped to a minimum of `0.667`, so `Scale <= 1.5`. There is no `MIN_SCALE` floor in the current code: for loud input `Scale` approaches 0.
-- **Note**: `Scale` is a **multiplier** (`Raw * Scale`), not the "Ceiling / Max Value" with `Raw / Scale` normalization described in older notes. `tests/ScalingTest.cpp` models the same multiplier logic.
+**Not handled yet**: the engine stays on the output device it started with (switching to headphones needs a restart).
 
 ### 2. Visualization Interface
-Visualizations should consume the data structure provided by the Audio Engine.
+Visualizations consume the data provided by the Audio Engine. Each has its own spec in `Manifest/Visualizations/<name>/Manifest.md`:
 
-#### Visualization: Spectrum
-See `Manifest/Visualizations/Spectrum/Manifest.md` for detailed specifications.
+| Number key | Name | CLI | Spec |
+| --- | --- | --- | --- |
+| 1 | Spectrum | `spectrum` | `Visualizations/Spectrum` |
+| 2 | LineFader | `linefader` / `lf` | `Visualizations/LineFader` |
+| 3 | Spectrum2 | `spectrum2` / `s2` | `Visualizations/Spectrum2` |
+| 4 | Circle | `circle` | `Visualizations/Circle` |
+| 5 | OutRun | `outrun` / `or` | `Visualizations/OutRun` |
+| 6 | LineRacer | `lineracer` / `lr` | `Visualizations/LineRacer` |
 
-#### Visualization: LineRacer
-Side-scrolling physics buggy on loudness hills (`lineracer` / `lr`, number key 6). See `Manifest/Visualizations/LineRacer/Manifest.md`.
+All visualization options are saved to the user's config file.
 
 #### Backgrounds
-- Select randomly 1 picture from `Backgrounds/` folder.
+- The config remembers the image (by file name) and whether the background is on.
+- At startup the saved image is loaded. If none is saved, a random one is picked and the background turned on. If the saved file is gone, a random one is picked and the on / off state is kept.
+- The visualization draws over the background.
 - Image should be smoothly zoomed to fill screen (cover mode), no black bars.
 - Do not stretch; scale and crop as necessary.
 - The build copies `Backgrounds/` next to the executable (POST_BUILD step in `CMakeLists.txt`). The folder is looked up relative to the working directory, so run the exe from the repo root or from `build/`.
 
 #### Color Gradients
 
-A global `gradients.json` that any visualization can use, so colors can be tweaked without recompiling. LineFader and Circle use it (`G` cycles the gradient in both; LineFader keeps `Plain White` as its first entry, Circle keeps its built-in `Rainbow` cycle).
+A global `gradients.json` that any visualization can use, so colors can be tweaked without recompiling.  LineFader and Circle use it (`G` cycles the gradient in both; LineFader keeps `Plain White` as its first entry, Circle keeps its built-in `Rainbow` cycle).
 
 - **Default**: `gradients.json` in the app directory (next to the exe). The build copies the repo root file there (POST_BUILD step in `CMakeLists.txt`, same as `Backgrounds`). Lookup order: exe directory, then the working directory.
 - **User copy**: `%USERPROFILE%\.musicvibecode\gradients.json`, next to `config.txt`. This is the file users edit - VS Code shows its color picker for the hex color codes.
@@ -109,16 +142,15 @@ There is no `N` key: normalized vs raw is not toggleable, `useNormalized` is rea
 ## OSD (On-Screen Display)
 - **Position**: Top Right.
 - **Help Menu**: Displays the global keyboard shortcuts, then a blank line and `Current Vis (<Name>):` followed by the visualization's keys from `BaseVisualization::GetHelpText()`.
-- **Info Overlay**: Displays the current visualization name, FPS, Audio Scale and Playing state, then the current visualization's settings and keys.
-- **Help/Info Style**: The clock's look - bold Consolas, white text at 70% opacity with the soft blurred black halo, no background box. Drawn at 1:1 screen pixels, flush with the top right corner, through the clock's alpha shader.
+- **Info Overlay**: Displays the current visualization name and index (e.g. `LineFader (2/6)`), FPS, Audio Scale and Playing state, then the current visualization's settings and keys.
+- **Menu Style** (Help, Info and Disable menu): The clock's look - bold Consolas, white text at 80% opacity with the soft blurred black halo, no background box. Drawn at 1:1 screen pixels, flush with the top right corner, through the clock's alpha shader.
   - **Font**: 75% of the clock font, i.e. 3/4 of 1/16 of screen height (about 1/21.3).
   - **Alignment**: The text block hangs from the top right corner but its lines are left aligned, so the key column lines up.
   - **Text fitting**: if the text would be taller or wider than the screen the font shrinks instead of clipping (down to 10px).
   - **Refresh**: the text texture is rebuilt when the text changes, rate limited to 10 Hz so the live Info values don't re-render every frame.
-- **Disable menu**: still uses the tinted transparent box behind the text (48px Comic Sans MS, shrinking to fit the 1024px texture, floor 16px).
 - **Clock**: Digital style clock.
   - **Font**: Large (1/16 of screen height), bold Consolas.
-  - **Text**: White at 70% opacity, so the visualization shows through the characters.
+  - **Text**: White at 60% opacity, so the visualization shows through the characters.
   - **Alignment**: Right aligned.
   - **Halo**: Soft blurred see-through black glow around each character. No background box.
   - **Format**:
@@ -127,15 +159,8 @@ There is no `N` key: normalized vs raw is not toggleable, `useNormalized` is rea
     DD/MM/YYYY
     Day Of Week
     ```
-  - **Note**: the clock and the Help/Info overlays share the same glow texture routine and the real-alpha shader, but each keeps its own texture (the clock's rebuilds when the seconds change, the Help/Info one when its text changes).
+  - **Note**: the clock and the menu overlays share the same glow texture routine and the real-alpha shader, but each keeps its own texture (the clock's rebuilds when the seconds change, the menu one when its text changes).
 - **Behavior**: Help, Info, and Clock are mutually exclusive. The clock is hidden while Help, Info or the disable menu is open and returns when they close.
 
-## Startup Behavior
-- Always load a random background if available.
-
-## Implementation Plan
-1.  **Setup**: Initialize C++ project with CMake and dependencies.
-2.  **Audio Engine**: Implement WASAPI capture and FFT processing.
-3.  **Rendering**: Setup DirectX window and render loop.
-4.  **Data Binding**: Connect Audio Engine data to Rendering engine.
-5.  **Spectrum Vis**: Implement the specific rendering logic for the Spectrum visualization.
+## Display
+Single resizable window, starting on the first available display.

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <thread>
 #include <windows.h>
+#include "StereoAnalyzer.h"
 
 struct AudioData {
     bool playing = false;
@@ -17,6 +18,10 @@ struct AudioData {
     
     // Helper for circular buffer index
     int historyIndex = 0;
+
+    // Stereo data, replacing the mono fields above one visualization at a time
+    ChannelSpectrum Left;
+    ChannelSpectrum Right;
 };
 
 class AudioEngine {
@@ -32,6 +37,7 @@ private:
     void AudioThread();
     void ProcessAudio(const float* buffer, int numFrames);
     void PerformFFT(std::vector<float>& samples);
+    void ClearForSilence();
 
     AudioData m_data;
     std::atomic<bool> m_running;

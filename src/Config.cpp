@@ -61,17 +61,18 @@ bool Config::Load() {
         else if (key == "isFullscreen") isFullscreen = (value == "1" || value == "true");
         else if (key == "showBackground") showBackground = (value == "1" || value == "true");
         else if (key == "clockEnabled") clockEnabled = (value == "1" || value == "true");
-        else if (key == "currentBgIndex") currentBgIndex = std::stoi(value);
+        else if (key == "currentBg") currentBgName = std::filesystem::u8path(value).wstring();
         else if (key == "currentVis") currentVis = std::stoi(value);
         else if (key == "spectrumDecayRate") spectrumDecayRate = std::stof(value);
         else if (key.rfind("cv2", 0) == 0) hasCyberValley = true;
         else if (key == "lfScrollSpeed") lfScrollSpeed = std::stoi(value);
         else if (key == "lfFadeStep") lfFadeStep = std::stof(value);
-        else if (key == "lfMirrorMode") lfMirrorMode = std::stoi(value);
+        else if (key == "lfStereoLayout") lfStereoLayout = std::stoi(value);
+        else if (key == "lfWeighting") lfWeighting = std::stoi(value);
         else if (key == "lfGradient") lfGradient = std::stoi(value);
         else if (key == "lfGradientStyle") lfGradientStyle = std::stoi(value);
         else if (key == "s2DecayRate") s2DecayRate = std::stof(value);
-        else if (key == "s2MirrorMode") s2MirrorMode = std::stoi(value);
+        else if (key == "s2StereoLayout") s2StereoLayout = std::stoi(value);
         else if (key == "circleRotationSpeed") circleRotationSpeed = std::stof(value);
         else if (key == "circleFadeRate") circleFadeRate = std::stof(value);
         else if (key == "circleZoomRate") circleZoomRate = std::stof(value);
@@ -134,7 +135,7 @@ bool Config::Save() {
     file << "isFullscreen=" << (isFullscreen ? "1" : "0") << "\n";
     file << "showBackground=" << (showBackground ? "1" : "0") << "\n";
     file << "clockEnabled=" << (clockEnabled ? "1" : "0") << "\n";
-    file << "currentBgIndex=" << currentBgIndex << "\n";
+    file << "currentBg=" << std::filesystem::path(currentBgName).u8string() << "\n";
     file << "\n";
     
     file << "# Visualization Settings\n";
@@ -153,13 +154,14 @@ bool Config::Save() {
     file << "# LineFader Settings\n";
     file << "lfScrollSpeed=" << lfScrollSpeed << "\n";
     file << "lfFadeStep=" << lfFadeStep << "\n";
-    file << "lfMirrorMode=" << lfMirrorMode << "\n";
+    file << "lfStereoLayout=" << lfStereoLayout << "\n";
+    file << "lfWeighting=" << lfWeighting << "\n";
     file << "lfGradient=" << lfGradient << "\n";
     file << "lfGradientStyle=" << lfGradientStyle << "\n\n";
     
     file << "# Spectrum2 Settings\n";
     file << "s2DecayRate=" << s2DecayRate << "\n";
-    file << "s2MirrorMode=" << s2MirrorMode << "\n\n";
+    file << "s2StereoLayout=" << s2StereoLayout << "\n\n";
     
     file << "# Circle Settings\n";
     file << "circleRotationSpeed=" << circleRotationSpeed << "\n";
@@ -195,8 +197,7 @@ void Config::Reset() {
     isFullscreen = false;
     showBackground = false;
     clockEnabled = false;
-    currentBgIndex = -1;
-    currentBgPath = L"";
+    currentBgName = L"";
     
     currentVis = 0;
     visEnabled.assign(VIS_COUNT, true);
@@ -205,12 +206,13 @@ void Config::Reset() {
 
     lfScrollSpeed = 5;
     lfFadeStep = 0.10f;
-    lfMirrorMode = 1;
+    lfStereoLayout = 2;
+    lfWeighting = 0;
     lfGradient = -1;
     lfGradientStyle = 0;
 
     s2DecayRate = 5.0f;
-    s2MirrorMode = 1;
+    s2StereoLayout = 2;
 
     circleRotationSpeed = 0.1f;
     circleFadeRate = 1.0f;

@@ -13,8 +13,7 @@ public:
     bool isFullscreen = false;
     bool showBackground = false;
     bool clockEnabled = false;
-    int currentBgIndex = -1;
-    std::wstring currentBgPath;
+    std::wstring currentBgName;  // File name in Backgrounds/, empty until one has been picked
     
     // Visualization states
     static constexpr int VIS_COUNT = 6;
@@ -27,13 +26,14 @@ public:
     // LineFader settings
     int lfScrollSpeed = 5;
     float lfFadeStep = 0.10f;  // Extra transparency per line (0.02-0.25): 0.10 = 10 lines
-    int lfMirrorMode = 1;  // 0=None, 1=BassEdges (default), 2=BassCenter
+    int lfStereoLayout = 2;  // 0=HighLow|HighLow, 1=HighLow|LowHigh, 2=LowHigh|HighLow (default)
+    int lfWeighting = 0;     // 0=Volume Adjusted (default), 1=As Heard, 2=Treble Lifted
     int lfGradient = -1;   // -1=Plain White (default), 0..N-1 = index into gradients.json
     int lfGradientStyle = 0;  // 0=Across Line (default), 1=Solid Colour Cycle
     
     // Spectrum2 settings
     float s2DecayRate = 5.0f;
-    int s2MirrorMode = 1;  // 0=None, 1=BassEdges (default), 2=BassCenter
+    int s2StereoLayout = 2;  // As lfStereoLayout
     
     // Circle settings
     float circleRotationSpeed = 0.1f;  // Rotation speed in degrees per frame

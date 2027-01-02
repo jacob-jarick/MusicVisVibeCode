@@ -23,7 +23,7 @@ Distances are in screen heights (`1.0` = window height, `y = 0` at the bottom), 
 - **Relative height**: the loudness is placed inside the range of the last 10 seconds (at least 12 dB wide). The middle of the range is the middle height, so hills appear at any volume.
 - Height runs from `0.12` (quiet) to `0.55` (loud), with two stages of smoothing so hills roll instead of spiking. Downhill is smoothed half as much, which gives drop-offs to jump from.
 - Slopes are limited. Falls: `1.6` per unit of distance. Rises: `0.55 + 0.9 * scroll speed`, so faster scrolling allows steeper climbs.
-- **Silence** (not playing, no new audio for 0.2s, or below -40 dB): the ground goes flat at `0.12` and the buggy keeps cruising.
+- **Silence** (`playing` false, which the engine sets after 0.2s without sound, or below -40 dB): the ground goes flat at `0.12` and the buggy keeps cruising.
 
 ## Buggy
 - Always under gravity. Physics runs in fixed 1/240s steps.
@@ -50,4 +50,4 @@ The buggy reappears at the horizontal centre, above the top of the screen, and f
 - `F6` on: the shared background image is drawn behind the terrain. No sky, sun, moon or stars; the image is darkened at night so the cycle still shows.
 - `F6` off: the pastel sky.
 
-The app turns the background on at startup, so press `F6` to see the sky.
+The background is on by default, so press `F6` to see the sky. The choice is remembered.

@@ -6,8 +6,20 @@ A scrolling spectrum visualization inspired by Milkdrop visualizations from Wina
 ## Visual Design
 
 ### Data Source
-- Uses bins 0-223 (the top 32 bins are not drawn)
+- Stereo data: `Left` and `Right`, 256 log spaced buckets each (see `Manifest/Manifest.md`, Stereo data)
 - Applies smoothing via rolling average of 3 samples to avoid sharp spikes
+
+### Weighting
+`W` cycles which field is drawn, so they can be compared on the same song:
+
+| Mode | Field | What it does |
+| --- | --- | --- |
+| `Volume Adjusted` (default) | `VolumeAdjusted` | no frequency weighting |
+| `As Heard` | `AsHeard` | A-weighted: much less bass |
+| `Treble Lifted` | `TrebleLifted` | +3 dB per octave: evens the picture out |
+
+- Persisted as `lfWeighting` (0, 1, 2 in the order above). Default `0`.
+- Temporary comparison: once a weighting is chosen the other one is removed.
 
 ### Rendering Behavior
 
@@ -24,19 +36,18 @@ A scrolling spectrum visualization inspired by Milkdrop visualizations from Wina
 - Default `fadeStep = 0.10` (10% per line): lines are 100%, 90% ... 10% opaque, so 10 lines are visible and the oldest is 90% transparent.
 - Persisted as `lfFadeStep` (0.02 - 0.25). Default `0.10`.
 
-### Spectrum Mirroring Modes
-Three mirroring modes, cycled via the 'M' key:
+### Stereo Layouts
+The left half of the screen is always the left channel and the right half the right channel. There is no mono or mirrored mode. `M` cycles (read each half from left to right):
 
-1. **No Mirror**: Single spectrum drawn across full width
-2. **Mirror - Bass at Edges** (Default):
-   - Left half: Normal spectrum (bass on left edge)
-   - Right half: Flipped spectrum (bass on right edge)
-   - Creates symmetry with bass at screen edges
-3. **Alt Mirror - Bass in Center**:
-   - Left half: Flipped spectrum (bass in center)
-   - Right half: Normal spectrum (bass in center)
-   - Creates symmetry with bass in screen center
-- Persisted as `lfMirrorMode` (0 = None, 1 = Bass at Edges, 2 = Bass in Center). Default `1` (Bass at Edges) - both the class default and `Config::lfMirrorMode` / `Config::Reset`.
+| Layout | Left half | Right half |
+| --- | --- | --- |
+| `High to Low \| High to Low` | treble to bass | treble to bass |
+| `High to Low \| Low to High` | treble to bass | bass to treble (bass in the middle) |
+| `Low to High \| High to Low` (default) | bass to treble | treble to bass (bass at the edges) |
+
+- No gap between the halves: the two ends are joined so it reads as one line.
+- Persisted as `lfStereoLayout` (0, 1, 2 in the order above). Default `2`.
+- Decided in discussion; `Readme.md` still describes mirroring. This spec wins until the Readme is updated.
 
 ### Background Support
 Yes - visualization supports background images as per global specification.
@@ -47,13 +58,13 @@ Yes - visualization supports background images as per global specification.
 - `G` cycles the gradient: `Plain White` (no gradient) then each gradient in `gradients.json` in file order, then back to `Plain White`.
 - `Plain White` draws the line as a solid white stroke (the light blue outline is gone).
 - With a gradient selected, the line core takes the gradient color and the outer stroke takes a darker shade of the same color (55% brightness).
-- Gradient position follows the bin index: `t = bin / 223`, so bass is at `t = 0`, and both halves of a mirrored line use the same colors.
+- Gradient position follows the bucket index: `t = bucket / 255`, so bass is at `t = 0`, and both channels use the same colors.
 - Persisted as `lfGradient` (-1 = Plain White, 0..N-1 = index into the gradients list). Default `-1`. An index that no longer exists after editing `gradients.json` falls back to `-1` when loading.
 
 ### Gradient Styles
 
 - `S` cycles the style (persisted as `lfGradientStyle`, 0 = Across Line, 1 = Solid Colour Cycle). Default `0`.
-- **Across Line**: the gradient runs along the line - `t = bin / 223`, so bass is at `t = 0`.
+- **Across Line**: the gradient runs along the line - `t = bucket / 255`, so bass is at `t = 0`.
 - **Solid Colour Cycle**: each line is one solid color, taken from the gradient when the line was drawn. A full rotation of the gradient takes 5 seconds (`phase += deltaTime / 5`), so the trail changes color as it goes.
 - The style has no effect on `Plain White`.
 
@@ -63,7 +74,8 @@ Yes - visualization supports background images as per global specification.
 - `.` (Period): Increase fade step by 1% per line
 - `-` (Minus): Decrease scroll speed by 1 pixel
 - `=` (Equals): Increase scroll speed by 1 pixel
-- `M`: Cycle through mirroring modes (No Mirror → Bass at Edges → Bass in Center → repeat)
+- `M`: Cycle stereo layouts
+- `W`: Cycle weighting (Volume Adjusted → As Heard → Treble Lifted → repeat)
 - `G`: Cycle gradient (Plain White → each gradient in `gradients.json` in file order → back to Plain White)
 - `S`: Cycle gradient style (Across Line → Solid Colour Cycle → repeat)
 
@@ -83,7 +95,8 @@ Yes - visualization supports background images as per global specification.
 When Info Overlay is shown, display:
 - Current scroll speed (in pixels)
 - Current fade step as percentage per line (e.g. `10% per line`)
-- Current mirroring mode as the code prints it: `None`, `Bass at Edges` or `Bass in Center` (order 0 = None, 1 = Bass at Edges, 2 = Bass in Center)
+- Current stereo layout, as named in the table above
+- Current weighting: `Volume Adjusted`, `As Heard` or `Treble Lifted`
 - Current gradient name, or `Plain White` when no gradient is selected
 - Current gradient style as the code prints it: `Across Line` or `Solid Colour Cycle`
 
@@ -94,7 +107,7 @@ Apply a rolling average of 3 samples:
 ```
 smoothed[i] = (spectrum[i-1] + spectrum[i] + spectrum[i+1]) / 3
 ```
-Handle edge cases (i=0 and i=255) appropriately.
+Handle edge cases (i=0 and i=255) appropriately. Each channel is smoothed on its own.
 
 ### Line Scrolling
 - Keep the last 50 smoothed spectrum lines in a buffer (`std::deque<Line>`, newest first)
@@ -108,13 +121,13 @@ Handle edge cases (i=0 and i=255) appropriately.
 
 ### Performance Considerations
 - One dynamic vertex buffer, reused every frame (no per-frame allocations)
-- About 5,350 vertices per line, so 10 lines is ~54k of the 300k buffer (50 lines ~268k)
+- About 6,130 vertices per line, so 10 lines is ~61k of the 400k buffer (50 lines ~307k)
 - Render smoothed spectrum data for visual appeal
 
 ## Data Usage
-- Primary data source: `SpectrumNormalized[256]`, or the raw `Spectrum[256]` when `useNormalized` is false
-- There is no `N` key: `useNormalized` is read from the config file only
-- `playing` is not used to pause updates today - the bottom line keeps being drawn, silence just gives a flat line
+- Primary data source: `Left` / `Right`, field chosen by `W`
+- The stereo data has no raw form, so `useNormalized` does not apply
+- `playing` is not used to pause updates - the bottom line keeps being drawn, silence just gives a flat line
 
 ## Integration
 - Must be registered in visualization list

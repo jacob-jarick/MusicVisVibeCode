@@ -28,7 +28,6 @@ namespace {
     // Loudness
     constexpr float SILENCE_DB = -40.0f;
     constexpr float MIN_RANGE_DB = 12.0f;
-    constexpr float STALE_TIME = 0.2f;
     constexpr float WINDOW_INTERVAL = 0.1f;
 
     // Buggy
@@ -145,7 +144,6 @@ void LineRacerVis::SampleLoudness(float deltaTime, const AudioData& audioData) {
     m_lastHistoryIndex = audioData.historyIndex;
 
     if (newFrames > 0) {
-        m_staleTime = 0.0f;
         float energy = 0.0f;
         for (int frame = 0; frame < newFrames; frame++) {
             const float* spectrum = audioData.History[(audioData.historyIndex - frame + 60) % 60];
@@ -155,12 +153,10 @@ void LineRacerVis::SampleLoudness(float deltaTime, const AudioData& audioData) {
             }
         }
         m_loudness = 10.0f * log10f(energy / newFrames + 1e-12f);
-    } else {
-        m_staleTime += deltaTime;
     }
+    if (!audioData.playing) m_loudness = -120.0f;  // Don't carry the old level over a pause
 
-    // Loopback capture stops delivering data when nothing plays, so stale data means silence
-    if (!audioData.playing || m_staleTime > STALE_TIME || m_loudness < SILENCE_DB) {
+    if (m_loudness < SILENCE_DB) {
         m_targetHeight = GROUND_MIN;
         return;
     }

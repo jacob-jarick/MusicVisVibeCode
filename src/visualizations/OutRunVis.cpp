@@ -131,17 +131,9 @@ OutRunVis::Palette OutRunVis::GetPalette() const {
     };
 }
 
-OutRunVis::Row OutRunVis::SampleBuckets(float deltaTime, const AudioData& audioData, bool useNormalized) {
+OutRunVis::Row OutRunVis::SampleBuckets(const AudioData& audioData, bool useNormalized) {
     Row sample{};
-
-    // Loopback capture stops delivering data when nothing plays, leaving the last spectrum behind
-    if (audioData.historyIndex != m_lastHistoryIndex) {
-        m_lastHistoryIndex = audioData.historyIndex;
-        m_staleTime = 0.0f;
-    } else {
-        m_staleTime += deltaTime;
-    }
-    if (!audioData.playing || m_staleTime > 0.2f) return sample;
+    if (!audioData.playing) return sample;
 
     const float* spectrum = useNormalized ? audioData.SpectrumHighestSample : audioData.Spectrum;
 
@@ -447,7 +439,7 @@ void OutRunVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     // Avoid a burst of identical rows after a stall (window drag, startup)
     deltaTime = std::min(deltaTime, 0.1f);
     m_time += deltaTime;
-    AdvanceTerrain(deltaTime, SampleBuckets(deltaTime, audioData, useNormalized));
+    AdvanceTerrain(deltaTime, SampleBuckets(audioData, useNormalized));
     UpdateCamera();
 
     Palette palette = GetPalette();

@@ -34,14 +34,13 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 ## Data Curation
 
 ### Frequency Range
-- Trims the highest 32 frequency bins (224-255) which contain less active high-end data
-- Uses bins 0-223 (224 bins total)
+- Stereo data: `Left.VolumeAdjusted` and `Right.VolumeAdjusted`, 256 log spaced buckets from 40 Hz to 18 kHz (see `Manifest/Manifest.md`, Stereo data)
+- The top end is set by that range, so no buckets are trimmed
 
 ### Bucket Distribution
-- Divides 224 bins into 28 buckets
-- 8 bins per bucket (224 ÷ 28 = 8)
-- Each bar displays the maximum value from its corresponding bucket
-- In the two mirror modes only 14 buckets are used (16 bins each, over bins 0-223) and the 14 bars are mirrored across the centre: bars 14-27 reuse the data of bars 0-13
+- 14 bars per channel, each covering about 18 of the 256 buckets
+- Each bar displays the maximum value from its buckets
+- Left half of the screen is the left channel, right half the right channel
 
 ## Controls (Visualization-Specific)
 
@@ -49,22 +48,24 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 - `-` (Minus): Decrease peak decay speed (step 0.5, floor 0.1 segments/second)
 - `=` (Equals): Increase peak decay speed (step 0.5, ceiling 20 segments/second)
 
-### Mirror Modes
-- `M`: Cycle through mirroring modes (None -> Bass at Edges -> Bass in Center -> None):
-  1. **No Mirror**: Single full-width spectrum
-  2. **Bass at Edges** (Default): Mirror at center, bass frequencies at screen edges
-     - Left half: Normal spectrum
-     - Right half: Flipped spectrum (mirrored)
-  3. **Bass in Center**: Mirror at edges, bass frequencies at screen center
-     - Left half: Flipped spectrum
-     - Right half: Normal spectrum
-- Persisted as `s2MirrorMode` (0 = None, 1 = Bass at Edges, 2 = Bass in Center). Default `1` (Bass at Edges) - both the class default and `Config::s2MirrorMode` / `Config::Reset`.
+### Stereo Layouts
+`M` cycles (read each half from left to right). There is no mono or mirrored mode:
+
+| Layout | Left half | Right half |
+| --- | --- | --- |
+| `High to Low \| High to Low` | treble to bass | treble to bass |
+| `High to Low \| Low to High` | treble to bass | bass to treble (bass in the middle) |
+| `Low to High \| High to Low` (default) | bass to treble | treble to bass (bass at the edges) |
+
+- No extra gap between the halves.
+- Persisted as `s2StereoLayout` (0, 1, 2 in the order above). Default `2`.
+- Decided in discussion; `Readme.md` still describes mirroring. This spec wins until the Readme is updated.
 
 ## Info Display Requirements
 
 When Info Overlay is shown, display:
 - Current decay rate (segments per second)
-- Current mirroring mode as the code prints it: `None`, `Bass at Edges` or `Bass in Center` (order 0 = None, 1 = Bass at Edges, 2 = Bass in Center)
+- Current stereo layout, as named in the table above
 
 ## Technical Implementation Notes
 
@@ -75,8 +76,8 @@ When Info Overlay is shown, display:
 - Use alpha blending for transparency effects
 
 ### Data Processing
-- Use `SpectrumNormalized[256]` for input data (`Spectrum2Vis` always uses the normalized array; the `useNormalized` flag is not read)
-- Apply bucketing: 224 bins → 28 buckets → 8 bins per bucket
+- Use `Left.VolumeAdjusted[256]` and `Right.VolumeAdjusted[256]` for input data (the `useNormalized` flag is not read)
+- Apply bucketing: 256 buckets → 14 bars per channel
 - Scale normalized values to 48 segments (multiply by 48)
 - Track peak values per bar with time-based decay
 

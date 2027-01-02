@@ -1,5 +1,6 @@
 #pragma once
 #include "BaseVisualization.h"
+#include "StereoLayout.h"
 
 class Spectrum2Vis : public BaseVisualization {
 public:
@@ -18,9 +19,7 @@ public:
     void LoadState(class Config& config, int visIndex) override;
 
 private:
-    enum class MirrorMode { None, BassEdges, BassCenter };
-    
-    float m_peakLevels[28] = {0};
+    float m_peakLevels[28] = {0};   // Left channel's 14 bars, then the right's, bass first
     float m_decayRate = 5.0f;       // Segments per second (default: 1 segment every 0.2s)
-    MirrorMode m_mirrorMode = MirrorMode::BassEdges;
+    StereoLayout m_layout = DEFAULT_STEREO_LAYOUT;
 };
