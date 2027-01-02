@@ -24,10 +24,11 @@ Use highest value from each bucket to set each vu bar.
 
 # Controls
 
-- **-**: reduce peak decay speed
-- **=**: increase peak decay speed
+- `-` / `=`: reduce/ increase peak decay speed
+- `g`: select gradient (start with built in gradient thats typical of LED VU meters (green, yellow, orange, red) then go through gradients in gradients.json)
+- `s`: toggle stretch gradient across current base to current peak or base to max peak (current code)  
 
-- **m**: rotate through stereo layouts (each side is read from left to right)
+- `m`: rotate through stereo layouts (each side is read from left to right)
   - high to low, high to low
   - high to low, low to high (bass in the middle)
   - low to high, high to low (bass at the edges). This is the default
