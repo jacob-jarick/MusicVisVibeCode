@@ -109,7 +109,7 @@ The `AudioData` struct is the contract between audio engine and visualizations:
 
 **Key Detail**: `History` is a circular buffer using `historyIndex` offset - values are NOT shifted.
 
-**Mono vs stereo**: LineFader and Spectrum2 read `Left` / `Right`; the others read the mono fields. Visualizations move to stereo one at a time, then the mono fields go. Stereo analysis lives in `src/audio/StereoAnalyzer.{h,cpp}` (2048 sample FFT, no WASAPI dependency).
+**Mono vs stereo**: LineFader, Spectrum2 and OutRun read `Left` / `Right`; the others read the mono fields. Visualizations move to stereo one at a time, then the mono fields go. Stereo analysis lives in `src/audio/StereoAnalyzer.{h,cpp}` (2048 sample FFT, no WASAPI dependency).
 
 **AGC (Automatic Gain Control)** (`TrackPeak` in `StereoAnalyzer.h`):
 - `peak = max(peak * e^(-0.10 * dt), frame max, 0.667)`, gain = `1 / peak`

@@ -49,10 +49,8 @@ public:
     // OutRun settings
     float orSpeed = 100.0f;
     bool orDayMode = true;
-    int orLogPercent = 100;
     float orCamHeight = 1.5f;
     int orCamTilt = 0;
-    int orSpectrumBalance = 1;  // 0=None, 1=Tilt (default), 2=Perceived Loudness
 
     // LineRacer settings
     float lrSpeed = 100.0f;

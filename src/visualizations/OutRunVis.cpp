@@ -12,7 +12,6 @@ namespace {
     constexpr float MIN_SPEED = 50.0f;   // 0.5s per line
     constexpr float MAX_SPEED = 250.0f;  // 0.1s per line
     constexpr float SPEED_STEP = 10.0f;
-    constexpr int LOG_STEP = 20;         // Percent
     constexpr float MIN_CAM_HEIGHT = 1.0f;  // Lower than this, peaks can pass behind the camera
     constexpr float MAX_CAM_HEIGHT = 3.5f;
     constexpr float CAM_HEIGHT_STEP = 0.1f;
@@ -44,9 +43,9 @@ bool OutRunVis::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, i
     m_width = width;
     m_height = height;
 
-    for (auto& row : m_rows) row.fill(0.0f);
-    m_live.fill(0.0f);
-    m_peak.fill(0.0f);
+    for (auto& row : m_rows) row = {};
+    m_live = {};
+    m_peak = {};
 
     // Treble sits next to the road, bass on the outer edge of the hills
     m_columnX[0] = ROAD_HALF;
@@ -68,40 +67,7 @@ bool OutRunVis::Initialize(ID3D11Device* device, ID3D11DeviceContext* context, i
         star.twinkle = unit(rng) * TWO_PI;
     }
 
-    UpdateBuckets();
-    UpdateBalanceGains();
-
     return true;
-}
-
-// Bins 1..223 are split into 24 roughly logarithmic buckets. Bin 0 is skipped because the engine
-// removes DC before the FFT, so it never carries any sound.
-void OutRunVis::UpdateBuckets() {
-    const int usableSpan = USABLE_BINS_END - FIRST_BIN;
-    int startBin = FIRST_BIN;
-    for (int i = 0; i < NUM_BUCKETS; i++) {
-        int endBin = FIRST_BIN + (int)(powf((i + 1) / (float)NUM_BUCKETS, 1.8f) * usableSpan + 0.5f);
-        endBin = std::max(endBin, startBin + 1);
-        m_bucketEdge[i] = startBin;
-        m_bucketEdge[i + 1] = endBin;
-        m_bucketCentre[i] = sqrtf((float)startBin * (float)(endBin - 1));
-        startBin = endBin;
-    }
-}
-
-// Z modes. Only the ratio between buckets matters for the perceived loudness curve, so the bin
-// centres stand in for frequency and the sample rate cancels out.
-void OutRunVis::UpdateBalanceGains() {
-    const float bassCentre = std::max(m_bucketCentre[0], 1.0f);
-    for (int i = 0; i < NUM_BUCKETS; i++) {
-        if (m_balance == Balance::None) {
-            m_balanceGain[i] = 1.0f;
-        } else if (m_balance == Balance::Tilt) {
-            m_balanceGain[i] = 1.0f + 0.8f * i / (NUM_BUCKETS - 1);
-        } else {
-            m_balanceGain[i] = std::clamp(sqrtf(m_bucketCentre[i] / bassCentre), 1.0f, GAIN_CAP);
-        }
-    }
 }
 
 void OutRunVis::Cleanup() {
@@ -131,21 +97,17 @@ OutRunVis::Palette OutRunVis::GetPalette() const {
     };
 }
 
-OutRunVis::Row OutRunVis::SampleBuckets(const AudioData& audioData, bool useNormalized) {
+OutRunVis::Row OutRunVis::SampleBuckets(const AudioData& audioData) {
     Row sample{};
     if (!audioData.playing) return sample;
 
-    const float* spectrum = useNormalized ? audioData.SpectrumHighestSample : audioData.Spectrum;
-
-    for (int i = 0; i < NUM_BUCKETS; i++) {
-        float highest = 0.0f;
-        for (int bin = m_bucketEdge[i]; bin < m_bucketEdge[i + 1]; bin++) {
-            highest = std::max(highest, spectrum[bin]);
+    const ChannelSpectrum* channels[2] = {&audioData.Left, &audioData.Right};
+    for (int c = 0; c < 2; c++) {
+        const float* levels = channels[c]->VolumeAdjustedRecentPeak;
+        for (int i = 0; i < NUM_BUCKETS; i++) {
+            // Each column takes the highest of its share of the 256 buckets
+            sample[c][i] = *std::max_element(levels + i * 256 / NUM_BUCKETS, levels + (i + 1) * 256 / NUM_BUCKETS);
         }
-
-        // The balancing gain is applied here, before the clamp, so the profile envelope stays the
-        // ceiling on how tall a column can get. AudioData itself is never modified.
-        sample[i] = std::clamp(highest * m_balanceGain[i], 0.0f, 1.0f);
     }
 
     return sample;
@@ -153,9 +115,11 @@ OutRunVis::Row OutRunVis::SampleBuckets(const AudioData& audioData, bool useNorm
 
 void OutRunVis::AdvanceTerrain(float deltaTime, const Row& sample) {
     float follow = 1.0f - expf(-25.0f * deltaTime);
-    for (int i = 0; i < NUM_BUCKETS; i++) {
-        m_peak[i] = std::max(m_peak[i], sample[i]);
-        m_live[i] += (m_peak[i] - m_live[i]) * follow;
+    for (int c = 0; c < 2; c++) {
+        for (int i = 0; i < NUM_BUCKETS; i++) {
+            m_peak[c][i] = std::max(m_peak[c][i], sample[c][i]);
+            m_live[c][i] += (m_peak[c][i] - m_live[c][i]) * follow;
+        }
     }
 
     m_rowPhase += deltaTime / GetLineInterval();
@@ -173,22 +137,14 @@ OutRunVis::Profile OutRunVis::BuildProfile(const Row& row, unsigned serial) cons
     Profile profile{};  // Index 0 is the road edge and stays flat
 
     for (int i = 1; i < SIDE_POINTS; i++) {
-        int bucket;
-        float envelope = 1.0f;
-        if (i <= NUM_BUCKETS) {
-            bucket = NUM_BUCKETS - i;
-            if (m_balance != Balance::None) {
-                float t = (i - 1) / (float)(NUM_BUCKETS - 1);
-                envelope = 0.15f + 0.85f * t * t * (3.0f - 2.0f * t);  // Keeps the road valley open
-            }
-        } else {
-            bucket = std::min(3 * (i - NUM_BUCKETS) - 1, NUM_BUCKETS - 1);
+        // Treble (the last bucket) is next to the road, bass on the outer edge, then scenery
+        const int bucket = (i <= NUM_BUCKETS) ? NUM_BUCKETS - i
+                                              : std::min(3 * (i - NUM_BUCKETS) - 1, NUM_BUCKETS - 1);
+        // Both sides get the same rocks, so any difference between them comes from the music
+        const float rock = 0.55f + 0.45f * Noise(serial, i);
+        for (int c = 0; c < 2; c++) {
+            profile[c][i] = powf(row[c][bucket], 1.6f) * MAX_HEIGHT * rock;
         }
-        float rock = 0.55f + 0.45f * Noise(serial, i);
-        float height = powf(row[bucket], 1.6f) * MAX_HEIGHT * envelope * rock;
-
-        float logHeight = LOG_KNEE * std::log1p(height / LOG_KNEE);
-        profile[i] = height + (logHeight - height) * MAX_LOG_BLEND * (m_logPercent / 100.0f);
     }
 
     return profile;
@@ -349,8 +305,10 @@ void OutRunVis::RenderTerrain(const Palette& palette) {
 
         if (i < NUM_FINE) {
             const Profile& previous = profiles[meshRows - 1];
-            for (int col = 0; col < SIDE_POINTS; col++) {
-                profiles[meshRows][col] = (previous[col] + profile[col]) * 0.5f;
+            for (int c = 0; c < 2; c++) {
+                for (int col = 0; col < SIDE_POINTS; col++) {
+                    profiles[meshRows][c][col] = (previous[c][col] + profile[c][col]) * 0.5f;
+                }
             }
             depth[meshRows] = (depth[meshRows - 1] + z) * 0.5f;
             meshRows++;
@@ -386,20 +344,23 @@ void OutRunVis::RenderTerrain(const Palette& palette) {
         XMFLOAT4 line = lineColor(tFar);
         float lineWidth = 1.2f - 0.9f * tFar;
 
-        for (float side : {-1.0f, 1.0f}) {
+        for (int c = 0; c < 2; c++) {
+            const float side = (c == 0) ? -1.0f : 1.0f;
+            const auto& nearSide = nearRow[c];
+            const auto& farSide = farRow[c];
             for (int col = SIDE_POINTS - 2; col >= 0; col--) {
                 float xIn = m_columnX[col] * side;
                 float xOut = m_columnX[col + 1] * side;
-                Point nearIn = Project(xIn, nearRow[col], zNear);
-                Point farIn = Project(xIn, farRow[col], zFar);
-                Point nearOut = Project(xOut, nearRow[col + 1], zNear);
-                Point farOut = Project(xOut, farRow[col + 1], zFar);
+                Point nearIn = Project(xIn, nearSide[col], zNear);
+                Point farIn = Project(xIn, farSide[col], zFar);
+                Point nearOut = Project(xOut, nearSide[col + 1], zNear);
+                Point farOut = Project(xOut, farSide[col + 1], zFar);
                 // With tilt, x depends on height, so check every corner before skipping
                 if (std::min({fabsf(nearIn.x), fabsf(farIn.x), fabsf(nearOut.x), fabsf(farOut.x)}) > 1.0f) continue;
 
                 AddQuad(nearIn, nearOut, farOut, farIn,
-                        fillColor(nearRow[col], tNear), fillColor(nearRow[col + 1], tNear),
-                        fillColor(farRow[col + 1], tFar), fillColor(farRow[col], tFar));
+                        fillColor(nearSide[col], tNear), fillColor(nearSide[col + 1], tNear),
+                        fillColor(farSide[col + 1], tFar), fillColor(farSide[col], tFar));
                 AddLine(farIn, farOut, lineWidth, line);
                 AddLine(nearOut, farOut, lineWidth, line);
             }
@@ -419,14 +380,16 @@ void OutRunVis::RenderTerrain(const Palette& palette) {
 
     // Front face of the mesh: solid below the live ridge, then the ridge itself
     XMFLOAT4 front = lineColor(0.0f);
-    for (float side : {-1.0f, 1.0f}) {
+    for (int c = 0; c < 2; c++) {
+        const float side = (c == 0) ? -1.0f : 1.0f;
+        const auto& ridge = profiles[0][c];
         for (int col = SIDE_POINTS - 2; col >= 0; col--) {
-            Point in = Project(m_columnX[col] * side, profiles[0][col], m_nearZ);
-            Point out = Project(m_columnX[col + 1] * side, profiles[0][col + 1], m_nearZ);
+            Point in = Project(m_columnX[col] * side, ridge[col], m_nearZ);
+            Point out = Project(m_columnX[col + 1] * side, ridge[col + 1], m_nearZ);
             if (fabsf(in.x) > 1.0f && fabsf(out.x) > 1.0f) continue;
 
             AddQuad(in, out, {out.x, -1.0f}, {in.x, -1.0f},
-                    fillColor(profiles[0][col], 0.0f), fillColor(profiles[0][col + 1], 0.0f),
+                    fillColor(ridge[col], 0.0f), fillColor(ridge[col + 1], 0.0f),
                     palette.hillLow, palette.hillLow);
             AddLine(in, out, 2.2f, front);
         }
@@ -439,7 +402,7 @@ void OutRunVis::Update(float deltaTime, const AudioData& audioData, bool useNorm
     // Avoid a burst of identical rows after a stall (window drag, startup)
     deltaTime = std::min(deltaTime, 0.1f);
     m_time += deltaTime;
-    AdvanceTerrain(deltaTime, SampleBuckets(audioData, useNormalized));
+    AdvanceTerrain(deltaTime, SampleBuckets(audioData));
     UpdateCamera();
 
     Palette palette = GetPalette();
@@ -477,8 +440,6 @@ void OutRunVis::HandleInput(WPARAM key) {
         m_speed = std::max(MIN_SPEED, m_speed - SPEED_STEP);
     } else if (key == VK_OEM_PLUS || key == VK_ADD) {
         m_speed = std::min(MAX_SPEED, m_speed + SPEED_STEP);
-    } else if (key == 'S') {
-        m_logPercent = (m_logPercent + LOG_STEP) % (100 + LOG_STEP);  // 100 wraps to 0
     } else if (key == VK_UP || key == VK_DOWN) {
         float height = m_camHeight + (key == VK_UP ? CAM_HEIGHT_STEP : -CAM_HEIGHT_STEP);
         height = std::round(height * 10.0f) / 10.0f;  // Stops float drift over repeated presses
@@ -487,50 +448,31 @@ void OutRunVis::HandleInput(WPARAM key) {
         m_camTilt = std::min(MAX_TILT, m_camTilt + TILT_STEP);
     } else if (key == 'A') {
         m_camTilt = std::max(-MAX_TILT, m_camTilt - TILT_STEP);
-    } else if (key == 'Z') {
-        // Cycle spectrum balancing: None -> Tilt -> Perceived Loudness -> None
-        if (m_balance == Balance::None) {
-            m_balance = Balance::Tilt;
-        } else if (m_balance == Balance::Tilt) {
-            m_balance = Balance::PerceivedLoudness;
-        } else {
-            m_balance = Balance::None;
-        }
-        UpdateBalanceGains();
     }
 }
 
 std::string OutRunVis::GetHelpText() const {
-    return "V: Toggle Day/Night\n-/=: Adjust Scroll Speed\nS: Cycle Log Scaling\n"
-           "Up/Down: Camera Height\nQ/A: Look Up/Down\nZ: Cycle Spectrum Balance";
+    return "V: Toggle Day/Night\n-/=: Adjust Scroll Speed\n"
+           "Up/Down: Camera Height\nQ/A: Look Up/Down";
 }
 
 void OutRunVis::ResetToDefaults() {
     m_speed = 100.0f;
     m_dayMode = true;
-    m_logPercent = 100;
     m_camHeight = DEFAULT_CAM_HEIGHT;
     m_camTilt = 0;
-    m_balance = Balance::Tilt;
-    UpdateBalanceGains();
 }
 
 void OutRunVis::SaveState(Config& config, int visIndex) {
     config.orSpeed = m_speed;
     config.orDayMode = m_dayMode;
-    config.orLogPercent = m_logPercent;
     config.orCamHeight = m_camHeight;
     config.orCamTilt = m_camTilt;
-    config.orSpectrumBalance = (int)m_balance;
 }
 
 void OutRunVis::LoadState(Config& config, int visIndex) {
     m_speed = std::clamp(config.orSpeed, MIN_SPEED, MAX_SPEED);
     m_dayMode = config.orDayMode;
-    // Snap hand-edited values to a step
-    m_logPercent = std::clamp(config.orLogPercent, 0, 100) / LOG_STEP * LOG_STEP;
     m_camHeight = std::clamp(config.orCamHeight, MIN_CAM_HEIGHT, MAX_CAM_HEIGHT);
     m_camTilt = std::clamp(config.orCamTilt, -MAX_TILT, MAX_TILT);
-    m_balance = (Balance)std::clamp(config.orSpectrumBalance, 0, 2);
-    UpdateBalanceGains();
 }

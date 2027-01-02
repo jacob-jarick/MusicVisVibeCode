@@ -24,8 +24,8 @@ A music visualization application using C++, WASAPI for audio capture, and Direc
 **Responsibility**: Capture system audio, process FFT, and expose data to visualizations.
 The engine keeps two sets of data side by side:
 
-- **Mono** (the original fields): all channels mixed down, evenly spaced FFT bins. Used by Spectrum, Circle, OutRun and LineRacer.
-- **Stereo** (`Left` / `Right`): log spaced buckets. Used by LineFader and Spectrum2.
+- **Mono** (the original fields): all channels mixed down, evenly spaced FFT bins. Used by Spectrum, Circle and LineRacer.
+- **Stereo** (`Left` / `Right`): log spaced buckets. Used by LineFader, Spectrum2 and OutRun.
 
 Visualizations move from mono to stereo one at a time. The mono fields are deleted once nothing reads them; a visualization moving over combines `Left` and `Right` itself.
 

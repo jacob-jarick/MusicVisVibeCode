@@ -84,10 +84,8 @@ bool Config::Load() {
         else if (key == "circleGradientCycle") circleGradientCycle = std::stof(value);
         else if (key == "orSpeed") orSpeed = std::stof(value);
         else if (key == "orDayMode") orDayMode = (value == "1" || value == "true");
-        else if (key == "orLogPercent") orLogPercent = std::stoi(value);
         else if (key == "orCamHeight") orCamHeight = std::stof(value);
         else if (key == "orCamTilt") orCamTilt = std::stoi(value);
-        else if (key == "orSpectrumBalance") orSpectrumBalance = std::stoi(value);
         else if (key == "lrSpeed") lrSpeed = std::stof(value);
         else if (key == "visEnabled") {
             // Parse comma-separated list of 0/1
@@ -177,10 +175,8 @@ bool Config::Save() {
     file << "# OutRun Settings\n";
     file << "orSpeed=" << orSpeed << "\n";
     file << "orDayMode=" << (orDayMode ? "1" : "0") << "\n";
-    file << "orLogPercent=" << orLogPercent << "\n";
     file << "orCamHeight=" << orCamHeight << "\n";
-    file << "orCamTilt=" << orCamTilt << "\n";
-    file << "orSpectrumBalance=" << orSpectrumBalance << "\n\n";
+    file << "orCamTilt=" << orCamTilt << "\n\n";
 
     file << "# LineRacer Settings\n";
     file << "lrSpeed=" << lrSpeed << "\n";
@@ -226,10 +222,8 @@ void Config::Reset() {
 
     orSpeed = 100.0f;
     orDayMode = true;
-    orLogPercent = 100;
     orCamHeight = 1.5f;
     orCamTilt = 0;
-    orSpectrumBalance = 1;
 
     lrSpeed = 100.0f;
     

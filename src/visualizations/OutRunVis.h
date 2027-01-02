@@ -26,13 +26,6 @@ private:
     static constexpr int NUM_OUTER = 11;      // Extra scenery columns beyond the bass edge
     static constexpr int SIDE_POINTS = 1 + NUM_BUCKETS + NUM_OUTER;  // Road edge + hills + scenery
 
-    // Spectrum bins. Bin 0 is DC: the engine removes DC before the FFT, so it is always ~0 and is discarded.
-    static constexpr int FIRST_BIN = 1;
-    static constexpr int USABLE_BINS_END = 224;  // Bins 1..223; 224..255 are the trimmed treble end
-    static constexpr float GAIN_CAP = 8.0f;      // +18 dB, top of the perceived loudness curve
-
-    enum class Balance { None, Tilt, PerceivedLoudness };  // Z: which frequencies the hills favour
-
     // World units. The camera sits at x=0, m_camHeight above the ground, looking along +z.
     static constexpr float HORIZON_Y = 0.1f;  // Screen position (NDC) of the horizon with no tilt
     static constexpr float DEFAULT_CAM_HEIGHT = 1.5f;
@@ -40,12 +33,11 @@ private:
     static constexpr float FAR_PER_HEIGHT = 7.9f;  // Minimum draw distance per unit of camera height
     static constexpr float ROAD_HALF = 0.45f;
     static constexpr float HILL_OUTER = 2.3f;
-    static constexpr float MAX_HEIGHT = 1.9f;  // Before compression
-    static constexpr float MAX_LOG_BLEND = 0.5f;  // Mix at 100%: 0 = linear, 1 = logarithmic
-    static constexpr float LOG_KNEE = 0.5f;       // Heights well above this get squashed the most
+    static constexpr float MAX_HEIGHT = 1.9f;
 
-    using Row = std::array<float, NUM_BUCKETS>;      // Bucket 0 = bass
-    using Profile = std::array<float, SIDE_POINTS>;  // Heights from road edge outwards
+    // Index 0 is the left channel's side of the road, index 1 the right's
+    using Row = std::array<std::array<float, NUM_BUCKETS>, 2>;      // Bucket 0 = bass
+    using Profile = std::array<std::array<float, SIDE_POINTS>, 2>;  // Heights from road edge outwards
 
     struct Point { float x, y; };
 
@@ -65,8 +57,6 @@ private:
 
     float m_speed = 100.0f;
     bool m_dayMode = true;
-    int m_logPercent = 100;  // Strength of the height compression
-    Balance m_balance = Balance::Tilt;
     float m_time = 0.0f;
 
     float m_camHeight = DEFAULT_CAM_HEIGHT;
@@ -93,16 +83,9 @@ private:
     std::vector<Star> m_stars;
     std::vector<Vertex> m_vertices;
 
-    std::array<int, NUM_BUCKETS + 1> m_bucketEdge{};   // Bucket i spans bins [edge[i], edge[i + 1])
-    std::array<float, NUM_BUCKETS> m_bucketCentre{};   // Centre bin of each bucket, a frequency proxy
-    std::array<float, NUM_BUCKETS> m_balanceGain{};    // Per-bucket gain for the current balancing mode
-
-    void UpdateBuckets();
-    void UpdateBalanceGains();
-
     float GetLineInterval() const;
     Palette GetPalette() const;
-    Row SampleBuckets(const AudioData& audioData, bool useNormalized);
+    Row SampleBuckets(const AudioData& audioData);
     void AdvanceTerrain(float deltaTime, const Row& sample);
     Profile BuildProfile(const Row& row, unsigned serial) const;
     void UpdateCamera();

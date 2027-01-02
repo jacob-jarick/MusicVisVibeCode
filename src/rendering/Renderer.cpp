@@ -704,17 +704,10 @@ void Renderer::RenderOSD() {
             ss << "  -/=: Adjust Speed\n";
             ss << "Mode: " << (m_config.orDayMode ? "Day" : "Night") << "\n";
             ss << "  V: Toggle Day/Night\n";
-            ss << "Log Scaling: " << m_config.orLogPercent << "%\n";
-            ss << "  S: Cycle Scaling\n";
             ss << "Camera Height: " << m_config.orCamHeight << "\n";
             ss << "  Up/Down: Adjust\n";
             ss << "Camera Tilt: " << m_config.orCamTilt << " deg\n";
             ss << "  Q/A: Look Up/Down\n";
-            const char* balanceModes[] = {"None", "Tilt", "Perceived Loudness"};
-            int balance = m_config.orSpectrumBalance;
-            if (balance < 0 || balance > 2) balance = 1;
-            ss << "Balance: " << balanceModes[balance] << "\n";
-            ss << "  Z: Cycle Balance\n";
         } else if (m_currentVis == Visualization::LineRacer) {
             ss << "SETTINGS:\n";
             ss << "Scroll Speed: " << (int)m_config.lrSpeed << "%\n";
