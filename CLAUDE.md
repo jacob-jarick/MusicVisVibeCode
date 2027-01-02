@@ -61,11 +61,12 @@ Test builds using CLI arguments to verify the executable doesn't crash:
 
 **IMPORTANT**: When testing new visualizations, use the visualization NAME (e.g., "linefader") not its number. Always include the `--timeout` option.
 
-Audio analysis has standalone tests (run from the repo root, each prints its results):
+Audio analysis and gradient sampling have standalone tests (run from the repo root, each prints its results):
 
 ```bash
 g++ -std=c++17 tests/StereoAnalyzerTest.cpp src/audio/StereoAnalyzer.cpp -o StereoAnalyzerTest.exe
 g++ -std=c++17 tests/ScalingTest.cpp -o ScalingTest.exe
+g++ -std=c++17 tests/GradientTest.cpp src/Gradients.cpp -lshell32 -o GradientTest.exe
 ```
 
 **Snapshot Feature**: Use `--snapshot <seconds>` to automatically save a PNG screenshot after N seconds. This is useful for debugging visual updates without manually taking screenshots. The snapshot time should be shorter than the timeout value.

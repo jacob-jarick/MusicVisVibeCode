@@ -6,10 +6,17 @@
 // One named gradient from gradients.json: a list of colors that blend into each other
 struct Gradient {
     std::string name;
-    std::vector<DirectX::XMFLOAT4> colors;  // RGB, alpha is always 1
+    std::vector<DirectX::XMFLOAT4> colors;  // RGB, alpha is always 1. Ends on the first colour.
+    size_t written = 0;                     // How many of them are in the file
+    bool loop = true;                       // "loop": false runs first to last across a bar or line
+    bool hasPeakColor = false;
+    DirectX::XMFLOAT4 peakColor = { 1.0f, 0.0f, 0.0f, 1.0f };
 
-    // Color at t in [0,1]. Wraps around, so the gradient loops back to the start
+    // Colour at t in [0,1] across a bar or line
     DirectX::XMFLOAT4 Sample(float t) const;
+
+    // Colour for cycling over time: t wraps, always blending smoothly back to the first colour
+    DirectX::XMFLOAT4 Cycle(float t) const;
 };
 
 // The shared gradients.json (see Manifest/Manifest.md, "Color Gradients")

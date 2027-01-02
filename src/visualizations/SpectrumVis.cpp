@@ -118,7 +118,9 @@ void SpectrumVis::Update(float deltaTime, const AudioData& audioData,
             float segH = h - 2 * segGap;
             float x = xStart + gap;
             float w = barWidth - 2 * gap;
-            XMFLOAT4 peakColor = {1.0f, 0.0f, 0.0f, 0.5f}; // Red peak, 50% alpha
+            XMFLOAT4 peakColor = (gradient && gradient->hasPeakColor) ? gradient->peakColor
+                                                                      : XMFLOAT4{1.0f, 0.0f, 0.0f, 1.0f};
+            peakColor.w = 0.5f;  // 50% alpha
 
             vertices.push_back({ {x, y + segH, 0.0f}, peakColor, {-1.0f, -1.0f} });
             vertices.push_back({ {x + w, y + segH, 0.0f}, peakColor, {-1.0f, -1.0f} });

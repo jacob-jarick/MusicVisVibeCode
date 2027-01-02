@@ -97,12 +97,19 @@ A global `gradients.json` that any visualization can use, so colors can be tweak
   ```json
   {
     "gradients": [
-      { "name": "Fire", "colors": ["#3D0000", "#B71C1C", "#FF5722"] }
+      { "name": "Fire", "peakColor": "#FFF3B0", "colors": ["#3D0000", "#B71C1C", "#FF5722"] },
+      { "name": "Plasma", "loop": false, "colors": ["#0D0887", "#CC4778", "#F0F921"] }
     ]
   }
   ```
   - Each gradient has a `name` and a `colors` list. Colors must be `#RRGGBB` (case-insensitive); anything else fails validation. Unknown keys are ignored.
-  - Colors blend linearly in RGB. If the last color is not the same as the first, the first color is appended when loading, so the gradient loops smoothly back to the start instead of snapping.
+  - `peakColor` (optional, `#RRGGBB`): the color of Spectrum's falling peak with this gradient. Without it the peak is red.
+  - `loop` (optional, `true` / `false`, default `true`): whether the gradient returns to its first color. It only affects drawing a gradient **across** something (a Spectrum bar, a LineFader line):
+    - `true`: if the last color is not the same as the first, the first color is added to the end, so both ends match.
+    - `false`: it runs from the first color to the last, exactly as written.
+  - Colors that **cycle over time** (LineFader Solid Colour Cycle, Circle) always blend from the last color back to the first, whatever `loop` says, so they never snap.
+  - A wrong type or bad color code in `peakColor` or `loop` fails validation like any other bad value.
+  - Colors blend linearly in RGB.
 
 ## Controls (Global)
 

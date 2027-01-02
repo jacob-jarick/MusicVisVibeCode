@@ -203,7 +203,7 @@ void CircleVis::Update(float deltaTime, const AudioData& audioData,
     // The circle is one solid colour per frame: the rainbow hue, or the gradient at the same phase
     const bool useGradient = m_gradients && m_gradient >= 0 && m_gradient < m_gradients->GetCount();
     XMFLOAT4 circleColor = useGradient
-        ? m_gradients->GetGradients()[m_gradient].Sample(m_colourPhase)
+        ? m_gradients->GetGradients()[m_gradient].Cycle(m_colourPhase)
         : HSVtoRGB(m_colourPhase * 360.0f, 0.8f, 1.0f);
     
     // Helper lambda to draw a line segment (like LineFader)

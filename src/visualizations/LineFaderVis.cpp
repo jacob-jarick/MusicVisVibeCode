@@ -100,7 +100,7 @@ void LineFaderVis::Update(float deltaTime, const AudioData& audioData,
         auto LineColors = [&](int bin, XMFLOAT4& core, XMFLOAT4& edge) {
             if (gradient) {
                 core = (m_gradientStyle == GradientStyle::SolidColourCycle)
-                     ? gradient->Sample(line.phase)
+                     ? gradient->Cycle(line.phase)
                      : gradient->Sample((float)bin / (float)kLastBin);
                 edge = { core.x * 0.55f, core.y * 0.55f, core.z * 0.55f, 1.0f };
             } else {

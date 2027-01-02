@@ -23,7 +23,7 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 ### Color Gradients
 - `G` cycles: `LED Meter` (built in, default) then each gradient in the shared `gradients.json` in file order, then back to `LED Meter`.
 - **LED Meter**: green (segments 1-12), fading to yellow (13-24), orange (25-36) and red (37-48).
-- **File gradients** are used whole, exactly as written, first color at the bottom. Most of them end on the color they start with.
+- **File gradients** are used whole, exactly as written, first color at the bottom. With `"loop": false` the last color is at the top; otherwise the gradient ends on its first color (see `Manifest/Manifest.md`, Color Gradients).
 - `S` switches what the gradient stretches over:
   - `Full Height` (default): the gradient covers all 48 segments, so a short bar only shows the bottom colors.
   - `Each Bar`: the gradient covers just the lit segments, so every bar shows all the colors. A bar with one segment shows the first color.
@@ -31,7 +31,7 @@ A high-resolution 28-bar horizontal spectrum analyzer with smooth gradients, rou
 - Persisted as `spectrumGradient` (-1 = LED Meter, 0..N-1 = index into the gradients list; an index that no longer exists falls back to -1) and `spectrumStretchToBar` (default false).
 
 ### Peak Indicators
-- **Color**: Always red, whatever gradient is selected
+- **Color**: the selected gradient's `peakColor`. Red for `LED Meter` and for a gradient without a `peakColor`
 - **Transparency**: 50% transparent (alpha = 0.5)
 - **Decay Rate**: Default 1 vertical segment every 0.2 seconds (5 segments/second)
 - **Behavior**: Persist at maximum reached level and gradually decay

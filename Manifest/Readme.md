@@ -120,7 +120,8 @@ LineFader, Spectrum and Circle use this, and other visualizations can pull from 
 - lives alongside the config or in the app dir so users can edit it in VS Code (using hex color codes gives us VS Code's color picker)
 - contains a list of named gradients (eg Rainbow, Aurora Borealis, Fire, Sunset) so the program can show the name
 - each gradient has a name and a list of hex color codes that it smoothly blends through
-- gradients should loop smoothly back to the start instead of snapping
+- gradients should loop smoothly back to the start instead of snapping, unless the gradient has `"loop": false`. then it runs from the first colour to the last (colours that change over time still blend back smoothly)
+- a gradient can also have a `peakColor`, used for the falling peaks in Spectrum
 - on startup, validate the file: if its missing, broken JSON, or has bad color codes, show a blunt warning explaining what went wrong and fall back to a built-in default gradient instead of crashing
 
 ## Controls

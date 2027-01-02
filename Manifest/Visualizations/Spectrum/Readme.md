@@ -8,7 +8,7 @@ Segments have rounded edges and a slightly darker border.
 
 Segments are see-through (65%), and the falling peaks are too (50%).
 
-Above each bar is a red peak that falls slowly, with a gap of 1 segment below it. There is room at the top of the screen so the peak can still be seen when a bar is full.
+Above each bar is a peak that falls slowly, with a gap of 1 segment below it. There is room at the top of the screen so the peak can still be seen when a bar is full.
 
 By default a peak falls 1 segment every 0.2 seconds.
 
@@ -31,7 +31,7 @@ A gradient can fit the bars in two ways:
 - full height (default): the gradient covers the whole height, so short bars only show the first colours
 - each bar: the gradient is squeezed into each bar, so every bar shows all the colours
 
-The falling peak when using a gradient from `gradients.json` should use the colour code set in `peakColor`.
+The falling peak uses the `peakColor` of the gradient from `gradients.json`. It is red for the built in colours, or if a gradient has no `peakColor`.
 
 # Controls
 

@@ -20,6 +20,7 @@ struct JsonValue {
     enum class Type { Null, Bool, Number, String, Array, Object };
     Type type = Type::Null;
     std::string str;
+    bool boolean = false;
     std::vector<JsonValue> array;
     std::vector<std::pair<std::string, JsonValue>> object;
 };
@@ -79,7 +80,8 @@ private:
         if (c == '[') return ParseArray(out);
         if (c == '"') { out.type = JsonValue::Type::String; return ParseString(out.str); }
         if (c == '-' || (c >= '0' && c <= '9')) return ParseNumber(out);
-        if (MatchLiteral("true") || MatchLiteral("false")) { out.type = JsonValue::Type::Bool; return true; }
+        if (MatchLiteral("true")) { out.type = JsonValue::Type::Bool; out.boolean = true; return true; }
+        if (MatchLiteral("false")) { out.type = JsonValue::Type::Bool; out.boolean = false; return true; }
         if (MatchLiteral("null")) { out.type = JsonValue::Type::Null; return true; }
         return Fail(std::string("unexpected character '") + c + "'");
     }
@@ -262,7 +264,24 @@ bool BuildGradients(const JsonValue& root, std::vector<Gradient>& out, std::stri
             }
             gradient.colors.push_back(color);
         }
-        // Close the loop so the gradient never snaps at the wrap point
+        const JsonValue* loop = FindMember(entry, "loop");
+        if (loop) {
+            if (loop->type != JsonValue::Type::Bool) {
+                error = where + " \"loop\" must be true or false";
+                return false;
+            }
+            gradient.loop = loop->boolean;
+        }
+        const JsonValue* peak = FindMember(entry, "peakColor");
+        if (peak) {
+            if (peak->type != JsonValue::Type::String || !ParseHexColor(peak->str, gradient.peakColor)) {
+                error = where + " \"peakColor\" is not a #RRGGBB hex code";
+                return false;
+            }
+            gradient.hasPeakColor = true;
+        }
+        // Close the loop so a colour cycle never snaps at the wrap point
+        gradient.written = gradient.colors.size();
         bool closed = gradient.colors.size() > 1 &&
                       gradient.colors.front().x == gradient.colors.back().x &&
                       gradient.colors.front().y == gradient.colors.back().y &&
@@ -329,19 +348,30 @@ bool ParseFile(const std::filesystem::path& path, std::vector<Gradient>& out, st
 
 }  // namespace
 
+namespace {
+    // Blends through the first 'count' colours, t in [0,1]
+    DirectX::XMFLOAT4 Blend(const std::vector<DirectX::XMFLOAT4>& colors, size_t count, float t) {
+        if (colors.empty()) return { 1.0f, 1.0f, 1.0f, 1.0f };
+        if (count < 2) return colors[0];
+
+        float scaled = t * (float)(count - 1);
+        size_t index = (size_t)scaled;
+        if (index > count - 2) index = count - 2;
+        float blend = scaled - (float)index;
+
+        const DirectX::XMFLOAT4& a = colors[index];
+        const DirectX::XMFLOAT4& b = colors[index + 1];
+        return { a.x + (b.x - a.x) * blend, a.y + (b.y - a.y) * blend, a.z + (b.z - a.z) * blend, 1.0f };
+    }
+}
+
+DirectX::XMFLOAT4 Gradient::Cycle(float t) const {
+    return Blend(colors, colors.size(), t - floorf(t));
+}
+
 DirectX::XMFLOAT4 Gradient::Sample(float t) const {
-    if (colors.empty()) return { 1.0f, 1.0f, 1.0f, 1.0f };
-    if (colors.size() == 1) return colors[0];
-
-    t = t - floorf(t);  // wrap into [0,1), so the gradient loops back to the start
-    float scaled = t * (float)(colors.size() - 1);
-    size_t index = (size_t)scaled;
-    if (index > colors.size() - 2) index = colors.size() - 2;
-    float blend = scaled - (float)index;
-
-    const DirectX::XMFLOAT4& a = colors[index];
-    const DirectX::XMFLOAT4& b = colors[index + 1];
-    return { a.x + (b.x - a.x) * blend, a.y + (b.y - a.y) * blend, a.z + (b.z - a.z) * blend, 1.0f };
+    if (loop) return Cycle(t);
+    return Blend(colors, written, t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t));
 }
 
 void GradientLibrary::Warn(const std::string& message) {

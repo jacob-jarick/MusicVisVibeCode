@@ -63,7 +63,7 @@ Yes - visualization supports background images as per global specification.
 ### Gradient Styles
 
 - `S` cycles the style (persisted as `lfGradientStyle`, 0 = Across Line, 1 = Solid Colour Cycle). Default `0`.
-- **Across Line**: the gradient runs along the line - `t = bucket / 255`, so bass is at `t = 0`.
+- **Across Line**: the gradient runs along the line - `t = bucket / 255`, so bass is at `t = 0`. A `"loop": false` gradient ends on its last color at the treble end.
 - **Solid Colour Cycle**: each line is one solid color, taken from the gradient when the line was drawn. A full rotation of the gradient takes 5 seconds (`phase += deltaTime / 5`), so the trail changes color as it goes.
 - The style has no effect on `Plain White`.
 
